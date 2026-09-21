@@ -1,0 +1,489 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{fontspec}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
+
+\setmainfont{lmroman10-regular.otf}[
+    BoldFont = lmroman10-bold.otf,
+    ItalicFont = lmroman10-italic.otf,
+    BoldItalicFont = lmroman10-bolditalic.otf
+]
+\setmonofont{lmmono10-regular.otf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlist[enumerate]{leftmargin=2.2em,itemsep=0.45em,topsep=0.35em}
+\renewcommand{\arraystretch}{1.15}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{CS5285 --- Problem Set 1}
+\rhead{72510800}
+\cfoot{\thepage}
+\setlength{\headheight}{14pt}
+
+\newcommand{\bits}[1]{\texttt{#1}}
+\newcommand{\question}[1]{\textbf{Question.} #1}
+\newcommand{\answer}{\textbf{Answer.}\ }
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+    \centering
+    \vspace*{0.2\textheight}
+    {\Large CS5285\par}
+    \vspace{0.8em}
+    {\huge\bfseries Information Security for eCommerce\par}
+    \vspace{1.4em}
+    {\LARGE Problem Set 1 --- Answers\par}
+    \vfill
+    \begin{tabular}{rl}
+        Name: & Chen Bozheng \\
+        Student ID: & 72510800 \\
+        Semester: & Autumn 2026
+    \end{tabular}
+    \vfill
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+
+\section*{1. Security Services and Mechanisms (10 marks)}
+
+\question{Find a news article about a security-related incident first reported since the start of August 2026. In no more than 400 words, explain what happened, identify the attackers and compromised security services, and propose services and mechanisms that could have mitigated the event.}
+
+\answer
+
+On 10 September 2026, \emph{BleepingComputer} reported that several cyber-espionage groups were using an exploit kit called BlueMoon against Windows and Chrome users. The kit chained three flaws: a Chrome V8 type-confusion bug, a V8 sandbox escape, and a Windows ALPC privilege-escalation vulnerability. This sequence allowed an attacker to move from browser memory access to execution outside the sandbox and then to higher privileges in Windows. The final stage could download and run an operator-selected malware loader.
+
+The attackers were not described as ordinary opportunistic hackers. Researchers connected three of the four observed activity clusters to Chinese or China-aligned espionage operations. JungleBamboo, also known as APT31 or Violet Typhoon, used spear-phishing; UTA0560 targeted NGOs; other clusters targeted US aerospace and defence organisations and Vietnamese manufacturers. The report is careful about attribution, so these links should be treated as researchers' assessments rather than proof of state responsibility.
+
+The main security service at risk was confidentiality. Credential-stealing extensions, reconnaissance tools, and backdoors could expose files, processes, and account secrets. System integrity was also compromised because the exploit chain could inject into Chrome's parent process and execute untrusted code. Access control failed when sandboxing and operating-system privilege boundaries were bypassed. Availability was not the central impact described in the report.
+
+Several controls could have reduced the risk. Rapid browser and operating-system patch deployment would shorten the period in which known fixes had not reached users. Email filtering, attachment and link inspection, and focused training could reduce successful spear-phishing. Least-privilege accounts, application allow-listing, and endpoint detection rules for browser-process injection, suspicious \texttt{curl} downloads, and execution from temporary directories could interrupt later stages. Network segmentation and outbound filtering would limit command-and-control traffic and lateral movement. Finally, monitoring the file and network indicators published by Proofpoint and Volexity would help identify already-compromised hosts.
+
+\textbf{Article:} Bill Toulas, ``New 'BlueMoon' kit exploited Windows and Chrome zero-day flaws,'' \emph{BleepingComputer}, 10 September 2026. \url{https://www.bleepingcomputer.com/news/security/new-bluemoon-kit-exploited-windows-and-chrome-zero-day-flaws/}
+
+\section*{2. Modes of Operation and Shift Cipher (25 marks)}
+
+The shift cipher maps a four-bit value $u$ to
+\[
+    E_k(u)=(u+3)\bmod 16,
+    \qquad
+    D_k(v)=(v-3)\bmod 16.
+\]
+The plaintext blocks for \texttt{BOBALICE} are
+\[
+    (P_0,\ldots,P_7)
+    =(\bits{0001},\bits{1110},\bits{0001},\bits{0000},
+      \bits{1011},\bits{1000},\bits{0010},\bits{0100}).
+\]
+
+\subsection*{(a) CBC with $IV=1100$}
+
+\question{Encrypt $P$ in CBC mode using $IV=\bits{1100}$.}
+
+\answer For CBC, $C_i=E_k(P_i\oplus C_{i-1})$ and $C_{-1}=IV$.
+
+\begin{center}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+$i$ & $P_i$ & Previous block & XOR input & $C_i$ & Letter \\
+\midrule
+0 & \bits{0001} & \bits{1100} & \bits{1101} & \bits{0000} & A \\
+1 & \bits{1110} & \bits{0000} & \bits{1110} & \bits{0001} & B \\
+2 & \bits{0001} & \bits{0001} & \bits{0000} & \bits{0011} & D \\
+3 & \bits{0000} & \bits{0011} & \bits{0011} & \bits{0110} & G \\
+4 & \bits{1011} & \bits{0110} & \bits{1101} & \bits{0000} & A \\
+5 & \bits{1000} & \bits{0000} & \bits{1000} & \bits{1011} & L \\
+6 & \bits{0010} & \bits{1011} & \bits{1001} & \bits{1100} & M \\
+7 & \bits{0100} & \bits{1100} & \bits{1000} & \bits{1011} & L \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Thus,
+\[
+    C=\bits{0000 0001 0011 0110 0000 1011 1100 1011}
+      =\texttt{ABDGALML}.
+\]
+
+\subsection*{(b) CBC with $IV=0101$}
+
+\question{Encrypt $P$ using $IV=\bits{0101}$ and compare the result with part (a).}
+
+\answer
+
+\begin{center}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+$i$ & $P_i$ & Previous block & XOR input & $C_i$ & Letter \\
+\midrule
+0 & \bits{0001} & \bits{0101} & \bits{0100} & \bits{0111} & H \\
+1 & \bits{1110} & \bits{0111} & \bits{1001} & \bits{1100} & M \\
+2 & \bits{0001} & \bits{1100} & \bits{1101} & \bits{0000} & A \\
+3 & \bits{0000} & \bits{0000} & \bits{0000} & \bits{0011} & D \\
+4 & \bits{1011} & \bits{0011} & \bits{1000} & \bits{1011} & L \\
+5 & \bits{1000} & \bits{1011} & \bits{0011} & \bits{0110} & G \\
+6 & \bits{0010} & \bits{0110} & \bits{0100} & \bits{0111} & H \\
+7 & \bits{0100} & \bits{0111} & \bits{0011} & \bits{0110} & G \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Therefore,
+\[
+    C=\bits{0111 1100 0000 0011 1011 0110 0111 0110}
+      =\texttt{HMADLGHG}.
+\]
+Every ciphertext block differs from part (a). Changing the IV changes $C_0$, and CBC chaining carries that change into every later block.
+
+\subsection*{(c) CTR mode with counter starting at 9}
+
+\question{Encrypt $P$ in CTR mode, using counter 9 for $P_0$.}
+
+\answer In CTR mode, $C_i=P_i\oplus E_k(ctr_i)$, where the four-bit counter wraps modulo 16.
+
+\begin{center}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+$i$ & Counter & $E_k(ctr_i)$ & $P_i$ & $C_i$ & Letter \\
+\midrule
+0 & \bits{1001} & \bits{1100} & \bits{0001} & \bits{1101} & N \\
+1 & \bits{1010} & \bits{1101} & \bits{1110} & \bits{0011} & D \\
+2 & \bits{1011} & \bits{1110} & \bits{0001} & \bits{1111} & P \\
+3 & \bits{1100} & \bits{1111} & \bits{0000} & \bits{1111} & P \\
+4 & \bits{1101} & \bits{0000} & \bits{1011} & \bits{1011} & L \\
+5 & \bits{1110} & \bits{0001} & \bits{1000} & \bits{1001} & J \\
+6 & \bits{1111} & \bits{0010} & \bits{0010} & \bits{0000} & A \\
+7 & \bits{0000} & \bits{0011} & \bits{0100} & \bits{0111} & H \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Hence the ciphertext is
+\[
+    \bits{1101 0011 1111 1111 1011 1001 0000 0111}
+    =\texttt{NDPPLJAH}.
+\]
+
+\subsection*{(d) Error in the most significant bit of $C_3$}
+
+\question{Using part (a), recover the plaintext if the MSB of $C_3$ is flipped.}
+
+\answer The transmitted $C_3=\bits{0110}$ becomes $C'_3=\bits{1110}$. CBC decryption is
+\[
+    P_i=D_k(C_i)\oplus C_{i-1}.
+\]
+Only $P_3$ and $P_4$ are affected:
+\begin{align*}
+    P'_3 &=D_k(\bits{1110})\oplus C_2
+          =\bits{1011}\oplus\bits{0011}=\bits{1000}=I,\\
+    P'_4 &=D_k(\bits{0000})\oplus C'_3
+          =\bits{1101}\oplus\bits{1110}=\bits{0011}=D.
+\end{align*}
+The recovered plaintext is therefore \texttt{BOBIDICE}.
+
+\subsection*{(e) Loss of $C_3$}
+
+\question{Using part (a), recover the plaintext if $C_3$ is lost and the receiver treats $C_4$ as $C_3$.}
+
+\answer The receiver decrypts the next block using $C_2$ instead of the missing $C_3$:
+\[
+    D_k(C_4)\oplus C_2
+    =D_k(\bits{0000})\oplus\bits{0011}
+    =\bits{1101}\oplus\bits{0011}
+    =\bits{1110}=O.
+\]
+For the following received block, the chaining value is again the correct predecessor, so CBC resynchronises. The original $P_4=L$ has no ciphertext block left from which it can be recovered. The seven recovered blocks are \texttt{BOBOICE}.
+
+\section*{3. Number Theory (30 marks)}
+
+For this question,
+\[
+    X=72510800,
+    \qquad
+    Y=0800=800.
+\]
+
+\subsection*{(a) $41^Y\bmod 18865$}
+
+\question{Use square-and-multiply to compute $41^{800}\bmod 18865$.}
+
+\answer Since $800=(1100100000)_2$, use left-to-right square-and-multiply. Starting with $r=1$, each row squares $r$ modulo 18865 and, when the bit is 1, multiplies by 41.
+
+\begin{center}
+\small
+\begin{tabular}{c c r r}
+\toprule
+Step & Bit & After squaring & Result after optional multiply \\
+\midrule
+1  & 1 & 1     & 41 \\
+2  & 1 & 1681  & 12326 \\
+3  & 0 & 10431 & 10431 \\
+4  & 0 & 11306 & 11306 \\
+5  & 1 & 15261 & 3156 \\
+6  & 0 & 18481 & 18481 \\
+7  & 0 & 15401 & 15401 \\
+8  & 0 & 1156  & 1156 \\
+9  & 0 & 15786 & 15786 \\
+10 & 0 & 10011 & 10011 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Thus,
+\[
+    \boxed{41^{800}\bmod 18865=10011}.
+\]
+
+\subsection*{(b) Euler's totient of $Y$}
+
+\question{Calculate $\phi(Y)$.}
+
+\answer The factorisation is $800=2^5\cdot5^2$. Therefore,
+\[
+    \phi(800)
+    =800\left(1-\frac12\right)\left(1-\frac15\right)
+    =\boxed{320}.
+\]
+
+\newpage
+\subsection*{(c) Greatest common divisor}
+
+\question{Calculate $\gcd(X,928374827)$.}
+
+\answer Applying the Euclidean algorithm gives
+\begin{align*}
+928374827 &=12(72510800)+58245227,\\
+72510800  &=1(58245227)+14265573,\\
+58245227  &=4(14265573)+1182935,\\
+14265573  &=12(1182935)+70353,\\
+1182935   &=16(70353)+57287,\\
+70353     &=1(57287)+13066,\\
+57287     &=4(13066)+5023,\\
+13066     &=2(5023)+3020,\\
+5023      &=1(3020)+2003,\\
+3020      &=1(2003)+1017,\\
+2003      &=1(1017)+986,\\
+1017      &=1(986)+31,\\
+986       &=31(31)+25,\\
+31        &=1(25)+6,\\
+25        &=4(6)+1.
+\end{align*}
+The last non-zero remainder is 1, so
+\[
+    \boxed{\gcd(72510800,928374827)=1}.
+\]
+
+\subsection*{(d) Bézout coefficients}
+
+\question{Find integers $x$ and $z$ such that $xX+z(928374827)=\gcd(X,928374827)$.}
+
+\answer The last stages of extended-Euclidean back-substitution are
+\begin{align*}
+31&=-72147(928374827)+923717(72510800),\\
+25&=2280875(928374827)-29202642(72510800),\\
+6&=-2353022(928374827)+30126359(72510800),\\
+1&=11692963(928374827)-149708078(72510800).
+\end{align*}
+Reordering the final line gives
+\[
+    1=-149708078(72510800)+11692963(928374827).
+\]
+Hence one valid pair is
+\[
+    \boxed{x=-149708078,\qquad z=11692963}.
+\]
+Direct substitution verifies that the left-hand side equals 1.
+
+\newpage
+\subsection*{(e) Modular inverse}
+
+\question{Compute $108809^{-1}\bmod291452$.}
+
+\answer The Euclidean algorithm gives
+\begin{align*}
+291452 &=2(108809)+73834,\\
+108809 &=1(73834)+34975,\\
+73834  &=2(34975)+3884,\\
+34975  &=9(3884)+19,\\
+3884   &=204(19)+8,\\
+19     &=2(8)+3,\\
+8      &=2(3)+2,\\
+3      &=1(2)+1.
+\end{align*}
+Back-substitution yields
+\begin{align*}
+1&=3-2=3(3)-8\\
+ &=3(19)-7(8)\\
+ &=1431(19)-7(3884)\\
+ &=1431(34975)-12886(3884)\\
+ &=27203(108809)-40089(73834)\\
+ &=107381(108809)-40089(291452).
+\end{align*}
+Therefore,
+\[
+    \boxed{108809^{-1}\bmod291452=107381}.
+\]
+
+\subsection*{(f) $X^X\bmod Z$}
+
+\question{Choose a prime $Z<X$ and calculate $X^X\bmod Z$.}
+
+\answer Choose the prime $Z=1009$. Trial division by primes not exceeding $\sqrt{1009}<32$ confirms that 1009 is prime. We have
+\[
+    X\bmod1009=24,
+    \qquad
+    X\bmod1008=320.
+\]
+Since $\gcd(24,1009)=1$, Fermat's little theorem reduces the exponent modulo $1008$:
+\[
+    X^X\equiv24^{320}=24^{256}24^{64}\pmod{1009}.
+\]
+Repeated squaring gives $24^{64}\equiv985$ and $24^{256}\equiv824\pmod{1009}$. Hence
+\[
+    \boxed{X^X\bmod1009=(824)(985)\bmod1009=404}.
+\]
+
+\section*{4. El-Gamal (10 marks)}
+
+Let $p=17$ and $g=3$.
+
+\subsection*{(a) Public key}
+
+\question{For private key $x=6$, compute the public key $y$.}
+
+\answer
+\[
+    y=g^x\bmod p=3^6\bmod17=15.
+\]
+The public key is $(p,g,y)=(17,3,15)$.
+
+\subsection*{(b) Encryption}
+
+\question{Encrypt $M=7$ using $r=5$.}
+
+\answer El-Gamal encryption produces
+\begin{align*}
+    c_1&=g^r\bmod p=3^5\bmod17=5,\\
+    s&=y^r\bmod p=15^5\bmod17=2,\\
+    c_2&=Ms\bmod p=7(2)\bmod17=14.
+\end{align*}
+Thus the ciphertext is
+\[
+    \boxed{(c_1,c_2)=(5,14)}.
+\]
+
+\subsection*{(c) Decryption check}
+
+\question{Decrypt the ciphertext from part (b) to verify the result.}
+
+\answer The receiver computes
+\[
+    c_1^x\bmod p=5^6\bmod17=2,
+    \qquad
+    2^{-1}\bmod17=9.
+\]
+Therefore,
+\[
+    M=c_2(c_1^x)^{-1}\bmod p
+     =14(9)\bmod17
+     =\boxed{7}.
+\]
+
+\subsection*{(d) Security services}
+
+\question{What security services does the El-Gamal algorithm shown in class provide?}
+
+\answer The encryption scheme provides confidentiality, assuming the discrete-logarithm and computational Diffie--Hellman problems are hard in the selected group and a fresh unpredictable $r$ is used for each encryption. It does not by itself authenticate the sender, detect ciphertext modification, or provide non-repudiation. In fact, basic El-Gamal is malleable. Authenticated encryption or a suitable signature/MAC construction is required when integrity and origin authentication are also needed.
+
+\section*{5. Diffie--Hellman (12 marks)}
+
+Let $p=17$ and $g=3$.
+
+\subsection*{(a) Alice's public value}
+
+\question{Alice chooses $x=6$. What public value does she send?}
+
+\answer
+\[
+    A=g^x\bmod p=3^6\bmod17=\boxed{15}.
+\]
+
+\subsection*{(b) Bob's public value}
+
+\question{Bob chooses $y=5$. What public value does he send?}
+
+\answer
+\[
+    B=g^y\bmod p=3^5\bmod17=\boxed{5}.
+\]
+
+\subsection*{(c) Shared key}
+
+\question{What shared value results from the exchange?}
+
+\answer Alice and Bob obtain the same value:
+\[
+    K=B^x\bmod p=5^6\bmod17=2,
+    \qquad
+    K=A^y\bmod p=15^5\bmod17=2.
+\]
+Thus $\boxed{K=2}$. In a deployed protocol, this group element would be passed through a key-derivation function rather than used directly as an encryption key.
+
+\subsection*{(d) Preventing a man-in-the-middle attack}
+
+\question{Modify the exchanged messages to prevent a man-in-the-middle attack. State the assumptions, added cryptographic material, and notation.}
+
+\answer Use authenticated Diffie--Hellman. Assume Alice and Bob each possess a long-term digital-signature key pair $(sk_A,pk_A)$ and $(sk_B,pk_B)$. A trusted certification authority issues $Cert_A$ and $Cert_B$, binding identities to the public verification keys. Let $n_A,n_B$ be fresh nonces and let $\operatorname{Sig}_{sk}(m)$ denote a secure signature, such as Ed25519.
+
+The exchange can be modified as follows:
+\begin{align*}
+A\rightarrow B:\;&ID_A,A,n_A,Cert_A,\\
+&\operatorname{Sig}_{sk_A}(\texttt{DH1}\|ID_A\|ID_B\|p\|g\|A\|n_A),\\[0.4em]
+B\rightarrow A:\;&ID_B,B,n_B,Cert_B,\\
+&\operatorname{Sig}_{sk_B}(\texttt{DH2}\|ID_A\|ID_B\|p\|g\|A\|B\|n_A\|n_B),\\[0.4em]
+A\rightarrow B:\;&
+\operatorname{Sig}_{sk_A}(\texttt{DH3}\|ID_A\|ID_B\|A\|B\|n_A\|n_B).
+\end{align*}
+Each party validates the certificate, verifies the signature, checks the peer identity and nonce freshness, and rejects invalid group elements. The session key is then derived as
+\[
+    K_{session}=\operatorname{KDF}
+    \bigl(g^{xy}\bmod p,ID_A,ID_B,A,B,n_A,n_B\bigr).
+\]
+An intermediary can still relay messages, but cannot replace $A$ or $B$ without forging a signature. Including both identities, both DH values, the group parameters, and fresh nonces binds the key to this session and prevents replay and unknown-key-share substitutions.
+
+\Needspace{9\baselineskip}
+\section*{6. HMAC (10 marks)}
+
+\question{Explain why $h(K\|data)$ is not a secure HMAC for protecting downloaded programs against appended malware, and recommend a correct construction.}
+
+\answer For a Merkle--Damg\r{a}rd hash such as SHA-256, $h(K\|data)$ is vulnerable to a length-extension attack. Given the digest and a plausible guess for the secret-key length, an attacker can compute a valid digest for
+\[
+    K\|data\|padding\|malware
+\]
+without learning $K$. The internal chaining state exposed by the original digest is enough to continue hashing the appended bytes. The construction is therefore a secret-prefix MAC, not HMAC.
+
+The vendor should use a standard HMAC implementation, for example HMAC-SHA-256:
+\[
+\boxed{
+\operatorname{HMAC}_{K}(data)
+=H\!\left((K'\oplus opad)\|H\!\left((K'\oplus ipad)\|data\right)\right)
+}
+\]
+where $K'$ is the key normalised to the hash block size, and $ipad$ and $opad$ are the standard inner and outer pads. The nested keyed construction prevents the length-extension technique above. The vendor must generate a sufficiently random secret key, keep it separate from other keys, authenticate the exact bytes and metadata that the client will use, and compare tags in constant time. HMAC gives integrity and data-origin authentication to parties sharing $K$; it does not provide public verification or non-repudiation.
+
+\end{document}

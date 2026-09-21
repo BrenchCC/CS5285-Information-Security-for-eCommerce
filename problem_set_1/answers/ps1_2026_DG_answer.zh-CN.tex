@@ -1,0 +1,489 @@
+\documentclass[UTF8,11pt,letterpaper,fontset=fandol]{ctexart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{fontspec}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
+
+\setmainfont{lmroman10-regular.otf}[
+    BoldFont = lmroman10-bold.otf,
+    ItalicFont = lmroman10-italic.otf,
+    BoldItalicFont = lmroman10-bolditalic.otf
+]
+\setmonofont{lmmono10-regular.otf}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.35em}
+\setlist[enumerate]{leftmargin=2.2em,itemsep=0.45em,topsep=0.35em}
+\renewcommand{\arraystretch}{1.15}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{CS5285 --- 问题集 1}
+\rhead{72510800}
+\cfoot{\thepage}
+\setlength{\headheight}{14pt}
+
+\newcommand{\bits}[1]{\texttt{#1}}
+\newcommand{\question}[1]{\textbf{题目：}#1}
+\newcommand{\answer}{\textbf{解答：}}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+    \centering
+    \vspace*{0.2\textheight}
+    {\Large CS5285\par}
+    \vspace{0.8em}
+    {\huge\bfseries 电子商务信息安全\par}
+    \vspace{1.4em}
+    {\LARGE 问题集 1 --- 答案\par}
+    \vfill
+    \begin{tabular}{rl}
+        姓名：& 陈柏政 \\
+        学号：& 72510800 \\
+        学期：& 2026 年秋季
+    \end{tabular}
+    \vfill
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+
+\section*{第 1 题：安全服务与机制（10 分）}
+
+\question{选择一篇自 2026 年 8 月初以来首次报道的安全事件新闻，用不超过 400 词的短文说明事件经过、攻击者类型、受损的安全服务，以及可能缓解该事件的安全服务与机制。}
+
+\answer
+
+2026 年 9 月 10 日，\emph{BleepingComputer} 报道称，多个网络间谍组织正在利用名为 BlueMoon 的漏洞利用工具包攻击 Windows 和 Chrome 用户。BlueMoon 串联了三个漏洞：Chrome V8 类型混淆、V8 沙箱逃逸和 Windows ALPC 本地提权。攻击者先在浏览器进程中获得任意内存访问能力，随后逃出沙箱，再提升 Windows 权限，最终可下载并运行由操作者指定的恶意程序加载器。
+
+这些攻击者并非普通的机会型黑客。研究人员认为，已观察到的四个活动集群中有三个与中国或亲中国的网络间谍活动有关。JungleBamboo（又称 APT31 或 Violet Typhoon）使用鱼叉式钓鱼；UTA0560 以非政府组织为目标；其余集群还攻击了美国航空航天与国防工业机构，以及越南制造企业。报道中的归因来自安全公司的研判，不能直接视为国家责任已经得到证实。
+
+该事件首先威胁机密性。凭据窃取扩展、侦察工具和后门可以暴露文件、进程信息与账户秘密。系统完整性同样受损，因为漏洞链能够向 Chrome 父进程注入代码并执行未授权程序。沙箱和操作系统权限边界被绕过，说明访问控制机制也已失效。报道没有把可用性中断列为主要影响。
+
+几类控制措施可以降低风险。浏览器和操作系统应尽快部署更新，缩短公开修复与终端实际升级之间的时间差。邮件过滤、链接与附件检查以及有针对性的安全培训可以降低鱼叉式钓鱼的成功率。最小权限、应用程序白名单和 EDR 规则可用于发现浏览器进程注入、异常的 \texttt{curl} 下载以及临时目录中的可执行文件。网络分段和出站流量限制能够压缩命令控制与横向移动的范围。最后，可将 Proofpoint 和 Volexity 公布的文件及网络 IOC 纳入监测，用于排查已经失陷的主机。
+
+\textbf{新闻来源：}Bill Toulas，``New 'BlueMoon' kit exploited Windows and Chrome zero-day flaws''，\emph{BleepingComputer}，2026 年 9 月 10 日。\url{https://www.bleepingcomputer.com/news/security/new-bluemoon-kit-exploited-windows-and-chrome-zero-day-flaws/}
+
+\section*{第 2 题：工作模式与移位密码（25 分）}
+
+该移位密码把四位输入 $u$ 映射为
+\[
+    E_k(u)=(u+3)\bmod 16,
+    \qquad
+    D_k(v)=(v-3)\bmod 16.
+\]
+明文 \texttt{BOBALICE} 对应的分组为
+\[
+    (P_0,\ldots,P_7)
+    =(\bits{0001},\bits{1110},\bits{0001},\bits{0000},
+      \bits{1011},\bits{1000},\bits{0010},\bits{0100}).
+\]
+
+\subsection*{(a) 使用 $IV=1100$ 的 CBC 模式}
+
+\question{使用 CBC 模式和 $IV=\bits{1100}$ 加密明文 $P$。}
+
+\answer CBC 的计算式为 $C_i=E_k(P_i\oplus C_{i-1})$，其中 $C_{-1}=IV$。
+
+\begin{center}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+$i$ & $P_i$ & 前一分组 & 异或结果 & $C_i$ & 字母 \\
+\midrule
+0 & \bits{0001} & \bits{1100} & \bits{1101} & \bits{0000} & A \\
+1 & \bits{1110} & \bits{0000} & \bits{1110} & \bits{0001} & B \\
+2 & \bits{0001} & \bits{0001} & \bits{0000} & \bits{0011} & D \\
+3 & \bits{0000} & \bits{0011} & \bits{0011} & \bits{0110} & G \\
+4 & \bits{1011} & \bits{0110} & \bits{1101} & \bits{0000} & A \\
+5 & \bits{1000} & \bits{0000} & \bits{1000} & \bits{1011} & L \\
+6 & \bits{0010} & \bits{1011} & \bits{1001} & \bits{1100} & M \\
+7 & \bits{0100} & \bits{1100} & \bits{1000} & \bits{1011} & L \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+因此，
+\[
+    C=\bits{0000 0001 0011 0110 0000 1011 1100 1011}
+      =\texttt{ABDGALML}.
+\]
+
+\subsection*{(b) 使用 $IV=0101$ 的 CBC 模式}
+
+\question{使用 $IV=\bits{0101}$ 加密明文，并与第 (a) 问比较。}
+
+\answer
+
+\begin{center}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+$i$ & $P_i$ & 前一分组 & 异或结果 & $C_i$ & 字母 \\
+\midrule
+0 & \bits{0001} & \bits{0101} & \bits{0100} & \bits{0111} & H \\
+1 & \bits{1110} & \bits{0111} & \bits{1001} & \bits{1100} & M \\
+2 & \bits{0001} & \bits{1100} & \bits{1101} & \bits{0000} & A \\
+3 & \bits{0000} & \bits{0000} & \bits{0000} & \bits{0011} & D \\
+4 & \bits{1011} & \bits{0011} & \bits{1000} & \bits{1011} & L \\
+5 & \bits{1000} & \bits{1011} & \bits{0011} & \bits{0110} & G \\
+6 & \bits{0010} & \bits{0110} & \bits{0100} & \bits{0111} & H \\
+7 & \bits{0100} & \bits{0111} & \bits{0011} & \bits{0110} & G \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+所以，
+\[
+    C=\bits{0111 1100 0000 0011 1011 0110 0111 0110}
+      =\texttt{HMADLGHG}.
+\]
+与第 (a) 问相比，八个密文分组全部改变。IV 的变化先影响 $C_0$，CBC 的链接关系再把差异传递到后续分组。
+
+\subsection*{(c) 计数器从 9 开始的 CTR 模式}
+
+\question{使用 CTR 模式加密 $P$，加密 $P_0$ 时计数器取 9。}
+
+\answer CTR 的计算式为 $C_i=P_i\oplus E_k(ctr_i)$。计数器只有四位，因此在 15 之后回绕到 0。
+
+\begin{center}
+\small
+\begin{tabular}{c c c c c c}
+\toprule
+$i$ & 计数器 & $E_k(ctr_i)$ & $P_i$ & $C_i$ & 字母 \\
+\midrule
+0 & \bits{1001} & \bits{1100} & \bits{0001} & \bits{1101} & N \\
+1 & \bits{1010} & \bits{1101} & \bits{1110} & \bits{0011} & D \\
+2 & \bits{1011} & \bits{1110} & \bits{0001} & \bits{1111} & P \\
+3 & \bits{1100} & \bits{1111} & \bits{0000} & \bits{1111} & P \\
+4 & \bits{1101} & \bits{0000} & \bits{1011} & \bits{1011} & L \\
+5 & \bits{1110} & \bits{0001} & \bits{1000} & \bits{1001} & J \\
+6 & \bits{1111} & \bits{0010} & \bits{0010} & \bits{0000} & A \\
+7 & \bits{0000} & \bits{0011} & \bits{0100} & \bits{0111} & H \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+密文为
+\[
+    \bits{1101 0011 1111 1111 1011 1001 0000 0111}
+    =\texttt{NDPPLJAH}.
+\]
+
+\subsection*{(d) $C_3$ 的最高有效位出错}
+
+\question{使用第 (a) 问的结果。若 $C_3$ 的最高有效位翻转，恢复出的明文是什么？}
+
+\answer 发送的 $C_3=\bits{0110}$ 变为 $C'_3=\bits{1110}$。CBC 解密满足
+\[
+    P_i=D_k(C_i)\oplus C_{i-1}.
+\]
+只有 $P_3$ 与 $P_4$ 受到影响：
+\begin{align*}
+    P'_3 &=D_k(\bits{1110})\oplus C_2
+          =\bits{1011}\oplus\bits{0011}=\bits{1000}=I,\\
+    P'_4 &=D_k(\bits{0000})\oplus C'_3
+          =\bits{1101}\oplus\bits{1110}=\bits{0011}=D.
+\end{align*}
+恢复出的明文为 \texttt{BOBIDICE}。
+
+\subsection*{(e) $C_3$ 丢失}
+
+\question{使用第 (a) 问的结果。若 $C_3$ 丢失，而接收方把 $C_4$ 当作 $C_3$，恢复出的明文是什么？}
+
+\answer 接收方用 $C_2$ 而非丢失的 $C_3$ 解密下一个分组：
+\[
+    D_k(C_4)\oplus C_2
+    =D_k(\bits{0000})\oplus\bits{0011}
+    =\bits{1101}\oplus\bits{0011}
+    =\bits{1110}=O.
+\]
+再处理后一个接收分组时，链接值已经重新对应正确的前一密文分组，因此 CBC 恢复同步。原来的 $P_4=L$ 已没有对应密文，无法恢复。最终得到七个明文分组 \texttt{BOBOICE}。
+
+\section*{第 3 题：数论（30 分）}
+
+本题使用
+\[
+    X=72510800,
+    \qquad
+    Y=0800=800.
+\]
+
+\subsection*{(a) 计算 $41^Y\bmod18865$}
+
+\question{使用平方--乘算法计算 $41^{800}\bmod18865$。}
+
+\answer $800=(1100100000)_2$。采用从左到右的平方--乘算法，初值为 $r=1$。每读入一位，先对 $r$ 平方并模 18865；若该位为 1，再乘 41。
+
+\begin{center}
+\small
+\begin{tabular}{c c r r}
+\toprule
+步骤 & 当前位 & 平方后的值 & 选择性乘法后的结果 \\
+\midrule
+1  & 1 & 1     & 41 \\
+2  & 1 & 1681  & 12326 \\
+3  & 0 & 10431 & 10431 \\
+4  & 0 & 11306 & 11306 \\
+5  & 1 & 15261 & 3156 \\
+6  & 0 & 18481 & 18481 \\
+7  & 0 & 15401 & 15401 \\
+8  & 0 & 1156  & 1156 \\
+9  & 0 & 15786 & 15786 \\
+10 & 0 & 10011 & 10011 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+所以
+\[
+    \boxed{41^{800}\bmod18865=10011}.
+\]
+
+\subsection*{(b) 计算 $\phi(Y)$}
+
+\question{计算 $\phi(Y)$。}
+
+\answer 因为 $800=2^5\cdot5^2$，所以
+\[
+    \phi(800)
+    =800\left(1-\frac12\right)\left(1-\frac15\right)
+    =\boxed{320}.
+\]
+
+\newpage
+\subsection*{(c) 最大公因数}
+
+\question{计算 $\gcd(X,928374827)$。}
+
+\answer 使用欧几里得算法：
+\begin{align*}
+928374827 &=12(72510800)+58245227,\\
+72510800  &=1(58245227)+14265573,\\
+58245227  &=4(14265573)+1182935,\\
+14265573  &=12(1182935)+70353,\\
+1182935   &=16(70353)+57287,\\
+70353     &=1(57287)+13066,\\
+57287     &=4(13066)+5023,\\
+13066     &=2(5023)+3020,\\
+5023      &=1(3020)+2003,\\
+3020      &=1(2003)+1017,\\
+2003      &=1(1017)+986,\\
+1017      &=1(986)+31,\\
+986       &=31(31)+25,\\
+31        &=1(25)+6,\\
+25        &=4(6)+1.
+\end{align*}
+最后一个非零余数为 1，因此
+\[
+    \boxed{\gcd(72510800,928374827)=1}.
+\]
+
+\subsection*{(d) Bézout 系数}
+
+\question{求整数 $x,z$，使 $xX+z(928374827)=\gcd(X,928374827)$。}
+
+\answer 扩展欧几里得算法回代到最后几步时得到
+\begin{align*}
+31&=-72147(928374827)+923717(72510800),\\
+25&=2280875(928374827)-29202642(72510800),\\
+6&=-2353022(928374827)+30126359(72510800),\\
+1&=11692963(928374827)-149708078(72510800).
+\end{align*}
+把最后一行按题目中的变量顺序重排：
+\[
+    1=-149708078(72510800)+11692963(928374827).
+\]
+因此可取
+\[
+    \boxed{x=-149708078,\qquad z=11692963}.
+\]
+把两项直接代回可验证左侧等于 1。
+
+\Needspace{12\baselineskip}
+\subsection*{(e) 模逆}
+
+\question{计算 $108809^{-1}\bmod291452$。}
+
+\answer 欧几里得算法给出
+\begin{align*}
+291452 &=2(108809)+73834,\\
+108809 &=1(73834)+34975,\\
+73834  &=2(34975)+3884,\\
+34975  &=9(3884)+19,\\
+3884   &=204(19)+8,\\
+19     &=2(8)+3,\\
+8      &=2(3)+2,\\
+3      &=1(2)+1.
+\end{align*}
+逐步回代得到
+\begin{align*}
+1&=3-2=3(3)-8\\
+ &=3(19)-7(8)\\
+ &=1431(19)-7(3884)\\
+ &=1431(34975)-12886(3884)\\
+ &=27203(108809)-40089(73834)\\
+ &=107381(108809)-40089(291452).
+\end{align*}
+因此
+\[
+    \boxed{108809^{-1}\bmod291452=107381}.
+\]
+
+\subsection*{(f) 计算 $X^X\bmod Z$}
+
+\question{任选一个小于 $X$ 的素数 $Z$，计算 $X^X\bmod Z$。}
+
+\answer 取素数 $Z=1009$。只需试除不超过 $\sqrt{1009}<32$ 的素数，即可确认 1009 为素数。先计算
+\[
+    X\bmod1009=24,
+    \qquad
+    X\bmod1008=320.
+\]
+由于 $\gcd(24,1009)=1$，根据费马小定理，指数可模 1008 化简：
+\[
+    X^X\equiv24^{320}=24^{256}24^{64}\pmod{1009}.
+\]
+重复平方可得 $24^{64}\equiv985$、$24^{256}\equiv824\pmod{1009}$，所以
+\[
+    \boxed{X^X\bmod1009=(824)(985)\bmod1009=404}.
+\]
+
+\section*{第 4 题：El-Gamal（10 分）}
+
+已知 $p=17$、$g=3$。
+
+\subsection*{(a) 公钥}
+
+\question{私钥为 $x=6$，计算公钥 $y$。}
+
+\answer
+\[
+    y=g^x\bmod p=3^6\bmod17=15.
+\]
+公钥为 $(p,g,y)=(17,3,15)$。
+
+\subsection*{(b) 加密}
+
+\question{使用上述公钥和 $r=5$ 加密消息 $M=7$。}
+
+\answer El-Gamal 加密过程为
+\begin{align*}
+    c_1&=g^r\bmod p=3^5\bmod17=5,\\
+    s&=y^r\bmod p=15^5\bmod17=2,\\
+    c_2&=Ms\bmod p=7(2)\bmod17=14.
+\end{align*}
+所以密文为
+\[
+    \boxed{(c_1,c_2)=(5,14)}.
+\]
+
+\subsection*{(c) 解密验证}
+
+\question{解密第 (b) 问的密文，验证计算结果。}
+
+\answer 接收方计算
+\[
+    c_1^x\bmod p=5^6\bmod17=2,
+    \qquad
+    2^{-1}\bmod17=9.
+\]
+因此
+\[
+    M=c_2(c_1^x)^{-1}\bmod p
+     =14(9)\bmod17
+     =\boxed{7}.
+\]
+
+\subsection*{(d) 安全服务}
+
+\question{课堂讲义中的 El-Gamal 算法能够提供哪些安全服务？}
+
+\answer 在所选群中离散对数问题和计算 Diffie--Hellman 问题足够困难、且每次加密都使用新的不可预测随机数 $r$ 时，该加密方案提供机密性。它本身不认证发送方，不能检测密文是否被修改，也不提供不可否认性。基础 El-Gamal 还具有可延展性。若系统同时需要完整性和数据源认证，应采用认证加密，或另行配合合适的签名、MAC 方案。
+
+\section*{第 5 题：Diffie--Hellman（12 分）}
+
+已知 $p=17$、$g=3$。
+
+\subsection*{(a) Alice 的公开值}
+
+\question{Alice 选择 $x=6$，她发送的公开值是什么？}
+
+\answer
+\[
+    A=g^x\bmod p=3^6\bmod17=\boxed{15}.
+\]
+
+\subsection*{(b) Bob 的公开值}
+
+\question{Bob 选择 $y=5$，他发送的公开值是什么？}
+
+\answer
+\[
+    B=g^y\bmod p=3^5\bmod17=\boxed{5}.
+\]
+
+\subsection*{(c) 共享密钥}
+
+\question{此次交换产生的共享值是什么？}
+
+\answer Alice 与 Bob 分别计算：
+\[
+    K=B^x\bmod p=5^6\bmod17=2,
+    \qquad
+    K=A^y\bmod p=15^5\bmod17=2.
+\]
+所以 $\boxed{K=2}$。实际协议不会直接把该群元素当作加密密钥，而会先把它输入密钥派生函数。
+
+\subsection*{(d) 防止中间人攻击}
+
+\question{修改 DH 交换消息以防止中间人攻击，并说明假设、增加的密码材料和符号。}
+
+\answer 可采用带身份认证的 Diffie--Hellman。假设 Alice 和 Bob 分别持有长期数字签名密钥对 $(sk_A,pk_A)$、$(sk_B,pk_B)$。可信 CA 签发 $Cert_A$、$Cert_B$，把身份与签名验证公钥绑定。令 $n_A,n_B$ 为新生成的随机数，$\operatorname{Sig}_{sk}(m)$ 表示安全数字签名，例如 Ed25519。
+
+交换消息修改为：
+\begin{align*}
+A\rightarrow B:\;&ID_A,A,n_A,Cert_A,\\
+&\operatorname{Sig}_{sk_A}(\texttt{DH1}\|ID_A\|ID_B\|p\|g\|A\|n_A),\\[0.4em]
+B\rightarrow A:\;&ID_B,B,n_B,Cert_B,\\
+&\operatorname{Sig}_{sk_B}(\texttt{DH2}\|ID_A\|ID_B\|p\|g\|A\|B\|n_A\|n_B),\\[0.4em]
+A\rightarrow B:\;&
+\operatorname{Sig}_{sk_A}(\texttt{DH3}\|ID_A\|ID_B\|A\|B\|n_A\|n_B).
+\end{align*}
+双方都要验证证书和签名，检查对端身份、随机数新鲜性以及群元素是否合法。会话密钥定义为
+\[
+    K_{session}=\operatorname{KDF}
+    \bigl(g^{xy}\bmod p,ID_A,ID_B,A,B,n_A,n_B\bigr).
+\]
+中间人仍可转发消息，却无法在不伪造签名的情况下替换 $A$ 或 $B$。签名同时覆盖身份、DH 公开值、群参数和随机数，把密钥绑定到本次会话，并阻止重放和未知密钥共享替换。
+
+\Needspace{9\baselineskip}
+\section*{第 6 题：HMAC（10 分）}
+
+\question{说明 $h(K\|data)$ 为什么不能安全地保护下载程序免遭末尾追加恶意软件，并给出正确实现。}
+
+\answer 对 SHA-256 这类 Merkle--Damg\r{a}rd 哈希函数，$h(K\|data)$ 容易受到长度扩展攻击。攻击者只需得到原摘要并猜测密钥长度，就可以在不知道 $K$ 的情况下，为
+\[
+    K\|data\|padding\|malware
+\]
+计算出有效摘要。原摘要暴露的内部链接状态足以让攻击者从该状态继续处理追加字节。因此，这只是一个不安全的秘密前缀 MAC，并非标准 HMAC。
+
+软件供应商应直接使用经过验证的标准实现，例如 HMAC-SHA-256：
+\[
+\boxed{
+\operatorname{HMAC}_{K}(data)
+=H\!\left((K'\oplus opad)\|H\!\left((K'\oplus ipad)\|data\right)\right)
+}
+\]
+其中 $K'$ 是按哈希分组长度规范化后的密钥，$ipad$ 和 $opad$ 是标准定义的内、外填充值。内外两层带密钥哈希阻断了上述长度扩展方法。实现时还应生成足够随机的专用密钥，对客户端实际使用的程序字节和必要元数据一并认证，并以常数时间比较标签。HMAC 为共享 $K$ 的参与方提供完整性与数据源认证，但不提供公开验证和不可否认性。
+
+\end{document}
