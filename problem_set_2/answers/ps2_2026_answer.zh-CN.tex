@@ -1,0 +1,274 @@
+\documentclass[UTF8,11pt,letterpaper,fontset=fandol]{ctexart}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,array,booktabs,tabularx,enumitem,fancyhdr,fontspec,needspace,xcolor,graphicx,fvextra}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setmonofont{lmmono10-regular.otf}[BoldFont=lmmonolt10-bold.otf]
+\setlength{\parindent}{2em}\setlength{\parskip}{0.35em}
+\setlist[enumerate]{leftmargin=2.2em,itemsep=0.35em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+\pagestyle{fancy}\fancyhf{}\lhead{CS5285 --- 问题集 2}\rhead{72510800}\cfoot{\thepage}\setlength{\headheight}{14pt}
+\DefineVerbatimEnvironment{Code}{Verbatim}{fontsize=\small,breaklines=true,breakanywhere=true}
+\newcommand{\Extract}{\mathrm{HKDF\!\!\!-\!Extract}}
+\newcommand{\Expand}{\mathrm{HKDF\!\!\!-\!Expand\!\!\!-\!Label}}
+\newcommand{\DS}{\mathrm{DeriveSecret}}
+\newcommand{\Enc}[2]{\{#1\}_{#2}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}\centering\vspace*{0.18\textheight}
+{\Large CS5285\par}\vspace{0.8em}{\huge\bfseries 电子商务信息安全\par}\vspace{1.4em}
+{\LARGE 问题集 2 --- 答案\par}\vfill
+\begin{tabular}{rl}姓名：& 陈柏政\\学号：& 72510800\\学期：& 2026 年秋季\\作业截止时间：& 2026 年 11 月 29 日 18:00\end{tabular}\vfill
+{\small 第 1--6 题为书面答案。第 7 题记录密钥准备、密码验证及已完成的邮件发送。\par}
+\end{titlepage}\hypersetup{pageanchor=true}\pagenumbering{arabic}
+
+\section*{第 1 题：口令文件（8 分）}
+\textbf{结论：方法 (i) 和 (iv) 能利用盐值抵御通用的预计算字典攻击；方法 (ii) 和 (iii) 不能。}
+
+假设 $H$ 是安全的哈希函数，盐值公开且足够长、随机，异或操作数和 AES 密钥按题意作适当的长度编码。这里讨论盐值能否阻止一张与盐值无关的口令表被重复使用，并不意味着低熵口令能抵御逐条离线猜测。
+
+\subsection*{(i) $y=H(s;\mathrm{password})\oplus\mathrm{password}$}
+对猜测口令 $w$，攻击者必须计算
+\[H(s;w)\oplus w\stackrel{?}{=}y.\]
+哈希输入同时依赖 $s$ 和 $w$，无法只查一张 $H(w)$ 表完成验证。不同盐值需要不同的计算；长随机盐使针对全部盐值预建字典不可行。因此，该方法受到盐值的有效保护。
+
+\subsection*{(ii) $y=H(s)\oplus H(\mathrm{password})$}
+攻击者知道 $s$，所以能直接消去盐值：
+\[y\oplus H(s)=H(\mathrm{password}).\]
+随后在预计算的 $H(w)$ 字典中查找即可。同一张字典可用于所有用户，故盐值没有提供所需保护。
+
+\subsection*{(iii) $y=E_s(H(\mathrm{password}))$}
+AES 的密钥就是公开盐值 $s$。攻击者能执行逆运算：
+\[D_s(y)=H(\mathrm{password}).\]
+该方法同样把问题还原为查询无盐哈希字典。把哈希值用公开密钥加密，并不能阻止该攻击。
+
+\subsection*{(iv) $y=\mathrm{MAC}_{\mathrm{password}}(s)$}
+CBC-MAC 的 AES 密钥由口令决定，输入是盐值。对每个候选口令 $w$，攻击者必须针对当前 $s$ 计算 $\mathrm{MAC}_{w}(s)$。盐值变化时，MAC 结果也变化，不能直接重用固定消息上的口令--MAC 对照表。预先展开候选 AES 密钥只能节省常数成本，不能消除每个盐值所需的密码运算。因此，(iv) 符合本题要求。该结论只针对预计算字典攻击，不是对任意长度消息下 CBC-MAC 用法的全面安全声明。
+
+\Needspace{8\baselineskip}
+\section*{第 2 题：TLS（10 分）}
+\subsection*{(a) TLS 1.3 密码套件数量}
+\textbf{答案为 5 种。}以 2026 年 11 月 7 日核对的 TLS 1.3 基础规范为口径，RFC 9846 附录 B.4 列出了以下五种；RFC 9846 已取代 RFC 8446，后者附录 B.4 也列出这五种。
+\begin{center}\small\begin{tabular}{ll}\toprule
+密码套件 & 编号\\\midrule
+\texttt{TLS\_AES\_128\_GCM\_SHA256} & \texttt{0x1301}\\
+\texttt{TLS\_AES\_256\_GCM\_SHA384} & \texttt{0x1302}\\
+\texttt{TLS\_CHACHA20\_POLY1305\_SHA256} & \texttt{0x1303}\\
+\texttt{TLS\_AES\_128\_CCM\_SHA256} & \texttt{0x1304}\\
+\texttt{TLS\_AES\_128\_CCM\_8\_SHA256} & \texttt{0x1305}\\\bottomrule
+\end{tabular}\end{center}
+这里没有把其他 RFC 后续分配的所有 TLS 1.3 可用套件算入，也没有把 TLS 1.2 套件计入；统计的是题目所指的 TLS 1.3 基础规范定义的套件。
+
+\subsection*{(b) \texttt{TLS\_AES\_128\_CCM\_SHA256}}
+\textbf{数据加密。}AES 使用 128 位密钥，CCM 提供带关联数据的认证加密。CCM 用计数器模式加密明文，并用 CBC-MAC 计算认证信息，再以计数器生成的密钥流掩蔽认证值。此套件的认证标签为 16 字节；名称含 \texttt{CCM\_8} 的另一套件才使用 8 字节标签。
+
+TLS 先把应用数据、内部内容类型和可选零填充组成 $P$。对某一方向的第 $i$ 条记录，令 $k$ 为该方向流量密钥，$IV$ 为 12 字节静态 IV，$i$ 为 64 位序号：
+\[N_i=IV\oplus\mathrm{pad}_{96}(i),\qquad(C_i,T_i)=\mathrm{CCM.Encrypt}(k,N_i,P,A_i).\]
+$A_i$ 是外层 TLSCiphertext 的 5 字节记录头，包括外层类型、旧版本字段和密文长度。接收端用相同序号构造 nonce，先完成认证验证才交付明文。两个方向分别维护密钥、IV 和序号；相同密钥下不得重复 nonce。SHA-256 用于密钥派生和握手 transcript 哈希，记录的完整性由 CCM 提供。
+
+\textbf{共享秘密。}该套件名称没有指定密钥交换或证书签名算法。对普通的、无 PSK 的完整握手，双方另行协商临时 (EC)DHE 密钥交换，得到共享秘密 $Z$，并通过证书、CertificateVerify 和 Finished 认证握手。以有限域 DH 为例，$Z=(g^b)^a=(g^a)^b\bmod p$。PSK 与恢复握手也受 TLS 1.3 支持，输入材料需按对应握手模式调整。
+
+\textbf{密钥派生。}HKDF 使用 HMAC-SHA-256，哈希长度为 32 字节。记
+\[\DS(S,L,M)=\Expand(S,L,\mathrm{SHA256}(M),32),\]
+其中 $M$ 为相应握手消息的串接；$M=\epsilon$ 时仍计算空 transcript 的哈希。无 PSK 时令 PSK 为 32 字节零值。以下 $0^{32}$ 表示 32 个零字节。关键派生过程为：
+\begin{align*}
+E&=\Extract(0^{32},\mathrm{PSK}),\\
+H_s&=\Extract(\DS(E,\texttt{derived},\epsilon),Z),\\
+M_s&=\Extract(\DS(H_s,\texttt{derived},\epsilon),0^{32}),\\
+T_c&=\DS(M_s,\texttt{c ap traffic},M_{\mathrm{SF}}),\\
+T_s&=\DS(M_s,\texttt{s ap traffic},M_{\mathrm{SF}}).
+\end{align*}
+$M_{\mathrm{SF}}$ 包含从 ClientHello 到服务器 Finished 的握手 transcript。握手阶段也从 $H_s$ 派生 \texttt{c hs traffic} 和 \texttt{s hs traffic}，其 transcript 截至 ServerHello。对于 $T\in\{T_c,T_s\}$：
+\[k=\Expand(T,\texttt{key},\epsilon,16),\qquad IV=\Expand(T,\texttt{iv},\epsilon,12).\]
+$\Expand$ 使用 TLS 1.3 规定的编码标签，包括 \texttt{tls13 } 前缀。由此得到独立的客户端和服务器 AES 密钥；以后通过 KeyUpdate 派生新的流量秘密。应用数据密钥并非直接截取 DH 共享秘密得到。
+
+\Needspace{8\baselineskip}
+\section*{第 3 题：数字证书（8 分）}
+\subsection*{(a) Gmail 证书签发者与有效期}
+2026 年 11 月 7 日 08:05 UTC（北京时间 16:05），对 \texttt{mail.google.com:443} 建立启用 SNI、证书链验证和主机名验证的 TLS 连接。网络经 HTTP CONNECT 代理转发，TLS 验证未关闭。观察到的叶证书如下：
+\begin{center}\small\begin{tabularx}{\linewidth}{lX}\toprule
+项目 & 实测值\\\midrule
+Subject & \texttt{CN=mail.google.com}\\
+Issuer & \texttt{CN=WE2, O=Google Trust Services, C=US}\\
+生效时间 & 2026-10-07 19:09:54 UTC\\
+到期时间 & 2026-12-30 19:09:53 UTC\\
+有效期 & 83 天 23:59:59，约 84 天\\
+DNS SAN & \texttt{mail.google.com}、\texttt{inbox.google.com}\\\bottomrule
+\end{tabularx}\end{center}
+因此，直接签发者是 Google Trust Services 的 \texttt{WE2} 中间 CA。证书随时间或服务节点轮换，本答案记录的是上述时刻实际获取的证书。原始 DER、SHA-256 指纹及查询结果保存在随附证据目录中。
+
+\subsection*{(b) 浏览器包含的证书数量}
+本机 Google Chrome 版本为 \texttt{157.0.8103.38}。解析本机已下载的 PKI Metadata 组件 \texttt{1820} 中的 \texttt{crs.pb}，其根存储版本为 43；按照 Chromium 公开的 RootStore protobuf 结构解析，并逐项确认 DER 能被读取为 X.509 证书，得到 \textbf{99 个 TLS 根信任锚，约 100 张}。
+
+这是本机该组件快照中的公共 TLS 根证书数量，不是 Chrome 访问过的所有网站证书数量，也不包含可能存在的用户自定义或企业根。浏览器可结合本地信任配置工作，组件文件数量也不等同于进程当时正在使用的确切数量。因此，将其表述为本机公共信任库的估算，而非所有证书的总数。
+
+\subsection*{(c) 浏览器包含 CA 证书的意义}
+若该 CA 被配置为受信任的根，它就是证书路径验证的信任锚。浏览器可以接受由该根直接或间接签发的站点证书，但仍须验证签名链、主机名、有效期、用途与约束，并执行适用的撤销和浏览器策略检查。信任来源是浏览器或管理员的预先配置，而不是根证书的自签名本身。CA 被信任不等于所有网站内容安全。
+
+\subsection*{(d) 邮件证书的身份标识}
+通常使用\textbf{电子邮件地址}，例如 \texttt{alice@example.com}。在 X.509 邮件证书中，这通常放在 Subject Alternative Name 的 \texttt{rfc822Name} 中；旧式证书也可能在 Subject 中使用 \texttt{emailAddress} 属性。它绑定的是邮箱身份，而不是邮件服务器的 DNS 主机名。
+
+\Needspace{8\baselineskip}
+\section*{第 4 题：密钥协商 / IKE（25 分）}
+\subsection*{(a)(i) 原协议的认证与密钥安全性}
+记 $X=g^a\bmod p$、$Y=g^b\bmod p$。双方诚实且消息未受篡改时，都得到 $Z=g^{ab}\bmod p$ 和 $K=h(Z)$。在适当群参数及 DH 困难性假设下，被动窃听者不能仅凭 $X,Y$ 算出 $Z$。这并不能推出对主动攻击者安全。
+
+\textbf{身份认证失败。}任何人都能用 Bob 的公钥加密字符串 ``Alice'' 和任意 $R_A$；同理也能向 Alice 生成 ``Bob'' 的密文。这些密文不证明发送方拥有对应私钥。$R_A,R_B$ 又完全没有参与 proof 或 $K$ 的计算，接收方没有验证它们是否被另一方解密。因此，两个随机数不能提供挑战--响应认证。
+
+\textbf{具体中间人攻击。}攻击者 M 选择 $u,v$，在两个方向分别替换 DH 公开值。令
+\[U=g^u,\quad V=g^v,\quad Z_A=X^v,\quad Z_B=Y^u\qquad(\text{以下群运算均模 }p).\]
+M 不需要知道 $a$ 或 $b$，也不需要解密身份密文：
+\begin{enumerate}
+\item A 发出的第一条消息被 M 截获。M 向 B 发送 $U,\Enc{\text{Alice}}{B},\Enc{R_A}{B}$；后两项可原样转发。
+\item B 返回 $Y,\Enc{\text{Bob}}{A},\Enc{R_B}{A},h(Z_B,Y,U,\text{Bob})$。M 知道 $u$，因此能算出 $Z_B=Y^u$。
+\item M 向 A 改发 $V,\Enc{\text{Bob}}{A},\Enc{R_B}{A},h(Z_A,V,X,\text{Bob})$。A 验证 proof 后误以为对方是 B。
+\item A 返回 $h(Z_A,X,V,\text{Alice})$。M 将其替换为 $h(Z_B,U,Y,\text{Alice})$ 发给 B；B 也会接受。
+\end{enumerate}
+最终 A 持有 $h(Z_A)$，B 持有 $h(Z_B)$，M 知道两把密钥。故协议不能双向认证，也没有密钥认证：双方无法保证密钥只与预期对方共享。proof 最多确认当前 DH 值对应的共享秘密，未把它绑定到身份私钥。
+
+\textbf{密钥控制。}双方诚实时，$a,b$ 都影响最终密钥，单方通常不能直接指定任意目标密钥。但在主动攻击下，上述贡献没有认证。若还不检查群元素，攻击者甚至可发送 $1$，将对应共享秘密固定为 $1$，令 $K=h(1)$。校验群元素可消除这类退化值，却不能阻止使用合法 $U,V$ 的中间人攻击。因此原协议不实现安全的认证密钥协商。
+
+\subsection*{(a)(ii) 删除 $R_A,R_B$ 后的修改}
+可把两个 DH 公开值分别移入发给对方的公钥密文，\textbf{不再在消息中明文发送}。令 $\Enc{m}{B}$、$\Enc{m}{A}$ 使用安全的公钥加密，$X,Y$ 为新生成的高熵临时群元素：
+\begin{align*}
+1.\quad A\to B &: \Enc{\text{Alice},X}{B},\\
+2.\quad B\to A &: \Enc{\text{Bob},Y}{A},P_B,\\
+3.\quad A\to B &: P_A.
+\end{align*}
+双方计算 $Z=Y^a=X^b$，定义
+\begin{align*}
+P_B&=h(\texttt{B-proof},Z,X,Y,\text{Alice},\text{Bob}),\\
+P_A&=h(\texttt{A-proof},Z,X,Y,\text{Alice},\text{Bob}),\\
+K&=h(\texttt{session-key},Z,X,Y,\text{Alice},\text{Bob}).
+\end{align*}
+这些域采用无歧义、带长度的编码。角色标签用于区分两个 proof 与密钥；两个身份绑定到相同 transcript。
+
+B 能给 A 提供正确的 $P_B$，需要获得密文内的 $X$。冒充 B 的攻击者即使选择自己的 $v$，也不知道 $X$，不能计算 $X^v$。类似地，冒充 A 的攻击者可以自行选择 $u$ 并加密 $g^u$，但 B 的 $Y$ 只加密给 A；攻击者不知道 $Y$，不能计算 $Y^u$，因而不能生成 $P_A$。原样中继整次交换只能让真实 A、B 建立攻击者未知的密钥。
+
+以上论证假设双方已可信地获得彼此的公钥，公钥加密满足机密性及主动攻击安全要求，哈希按安全 KDF/认证摘要使用，DH 参数与群元素经过验证，临时指数不重用。特别需要隐藏 $X,Y$；若仍在外层保留它们的明文副本，上述认证理由就不成立。新协议使用原有公私钥对、三条消息和哈希，没有新增秘密密钥、签名或协议往返。临时 DH 贡献也代替了原先未被使用的随机数。
+
+\subsection*{(b) 利用另一个用户获取签名的攻击}
+设 C 是系统中的合法恶意用户，A 希望与 B 通信。B 的第二条消息只签名 A 的 DH 值 $X$，没有签名 B 自己的 DH 值，也没有签名双方身份。C 可把 B 当作对 $X$ 的签名来源，然后替换第二个 DH 值。所有群运算均模 $p$：
+\begin{enumerate}
+\item $A\to C(B): (\text{Alice},\text{Bob},X)$，其中 $X=g^a$；C 截获此消息。
+\item $C\to B: (\text{Carol},\text{Bob},X)$。C 在另一会话中提交 A 的 $X$，无需知道 $a$。
+\item B 选取 $b$，返回 $(\text{Bob},\text{Carol},Y,[X]_B)$，其中 $Y=g^b$。C 取得真正的 B 签名 $[X]_B$。
+\item C 选择 $c$ 和 $W=g^c$，向 A 发送 $(\text{Bob},\text{Alice},W,[X]_B)$，冒充 B 的回复。
+\item A 验证 $[X]_B$ 成功，返回 $(\text{Alice},\text{Bob},[W,X]_A)$，并认为自己与 B 共享 $K_A=W^a$。
+\end{enumerate}
+但 C 能计算
+\[K_A=W^a=g^{ac}=X^c\bmod p.\]
+因此，C 确实知道 A 接受的会话密钥，而不是仅改变对端身份标记。C 不必完成与 B 的辅助会话，也没有伪造 B 的签名。第三条消息对 $W,X$ 的签名只认证 A，无法追溯地认证此前 B 从未签过的 $W$。防护方法是把双方身份、两个 DH 值以及角色和会话上下文一并纳入签名，并在接受密钥前完成适当确认。
+
+\Needspace{8\baselineskip}
+\section*{第 5 题：IPsec（10 分）}
+\begin{center}\includegraphics[width=\linewidth]{../docs/ps2_2026_network.jpg}\end{center}
+\textbf{路由假设。}原图两端均标为 \texttt{/8}，按字面都属于 \texttt{10.0.0.0/8}，主机可能把远端误判为本地并直接 ARP。依题设，两分支能够透明通信，因此假设已经存在经网关的更具体远端路由，或实际采用不同子网（例如两端分别为 \texttt{/24}）。以下不改动题目给出的节点和接口地址。另假设 ESP SA 已通过 IKE 建立，启用机密性、完整性和抗重放，且未使用 NAT-T。
+\begin{enumerate}
+\item \textbf{分支 1 内。}节点 \texttt{10.1.1.5} 构造源地址 \texttt{10.1.1.5}、目的地址 \texttt{10.2.1.6} 的 IP 包。路由查找选择网关 \texttt{10.1.1.1}。它通过 ARP 得到本地网关的 MAC 地址，将原 IP 包置于以太网帧中发给该网关；链路层目的地址是网关，IP 目的地址仍是远端主机。
+\item \textbf{入口网关封装。}第一台路由器移除接收帧，按出站安全策略匹配内部源/目的地址及协议等选择器，选中到 \texttt{8.7.6.5} 的隧道 SA。必要时先通过 IKE 建立 SA。按该 SA 分配序号并生成相应 IV/nonce，把\emph{整个原始 IP 包}作为 ESP 隧道负载，添加 ESP 填充、Pad Length 和 Next Header，再加密并生成认证标签。ESP 头携带 SPI 和序号。
+\item \textbf{公网转发。}新外层 IP 头的源地址为 \texttt{4.3.2.1}，目的地址为 \texttt{8.7.6.5}，协议号为 50（ESP）。公网路由器根据外层头转发，并在每跳替换链路层帧；它们看不到加密的内部地址或应用数据。
+\item \textbf{出口网关解封装。}第二台路由器按目的地址、ESP 协议和 SPI 找到入站 SA，执行序号/抗重放及完整性检查，解密并验证格式和入站策略，验证失败则丢弃。只有认证成功的包才能通过抗重放窗口检查并被交付。移除外层 IP 头、ESP 头尾及标签，恢复内部 \texttt{10.1.1.5}$\to$\texttt{10.2.1.6} 的包。
+\item \textbf{分支 2 内。}第二台路由器通过 \texttt{10.2.1.1} 一侧的接口发送内部包，必要时 ARP 查询 \texttt{10.2.1.6} 的 MAC。目的主机收到普通 IP 包；其应用不需要感知隧道。反向通信使用相反方向的另一条 SA。
+\end{enumerate}
+\textbf{公网包结构与保护范围：}
+\begin{center}\small\begin{tabularx}{\linewidth}{|X|}\hline
+外层 IP：\texttt{4.3.2.1} $\to$ \texttt{8.7.6.5}；协议 50\\\hline
+ESP 头：SPI、Sequence Number；另有算法规定的显式 IV（若使用）\\\hline
+\textbf{加密区域：}内部 IP（\texttt{10.1.1.5} $\to$ \texttt{10.2.1.6}）、传输层头、应用数据、Padding、Pad Length、Next Header\\\hline
+ICV / AEAD Tag\\\hline
+\end{tabularx}\end{center}
+完整性保护覆盖 ESP 头和受保护负载/尾部等算法规定的部分；AEAD 将相应 ESP 头字段作为关联数据。外层 IP 头不在 ESP 的加密或完整性保护范围内。具体 IV、显式/扩展序号的编码由所选 ESP 算法规定。
+
+\Needspace{8\baselineskip}
+\section*{第 6 题：口令恢复实验（16 分）}
+\subsection*{实验方法与可复现记录}
+2026 年 11 月 7 日在 Apple M3 Pro（18 核 GPU）上运行 hashcat \texttt{v8.0.0}，使用 Metal 设备 1。\texttt{hashcat -I} 只列出了该 GPU 的 Metal/OpenCL 后端，没有可用的 CPU 设备；因此本次采用 \texttt{-d 1}，未声称使用 CPU。题目建议调整或省略 \texttt{-D} 后重试，本实验记录实际可用配置。
+
+使用题目提供的三个文件，每个文件包含六条记录；原始文件保持不变，只对工作副本规范换行。攻击模式为 \texttt{-a 3}，自定义字符集 \texttt{-1 '?l?u?d'} 包含全部 62 个大小写字母和数字。文件 1、2 的掩码为 \texttt{?1?1?1?1?1}，文件 3 为 \texttt{?1?1?1?1?1?1}。使用 \texttt{-m 20}，即 $\mathrm{MD5}(\mathrm{salt}\Vert\mathrm{password})$。独立复算确认，盐值按文件中的\textbf{十进制 ASCII 文本}拼接，例如盐 126 编码为三个字符 \texttt{126}，而不是单个数值为 126 的字节；文件 1 的盐是字符 \texttt{0}。
+
+每次使用独立、初始不存在的 potfile 与会话，关闭 Markov 重排，启用优化内核。实验命令如下，其中输入文件和 potfile 使用简化文件名表示：
+\begin{Code}
+hashcat -m 20 -a 3 -O -w 3 -d 1 --markov-disable \
+  --status --status-timer 10 --restore-disable \
+  --session cs5285_ps2_file1 --potfile-path file1.potfile \
+  -1 '?l?u?d' file1.hashes '?1?1?1?1?1'
+\end{Code}
+文件 2、3 分别替换文件名和会话名，文件 3 另增加一个 \texttt{?1}。这是覆盖完整字符集的暴力掩码搜索，找到全部目标后提前停止，并非要求遍历完所有候选。
+
+\subsection*{(a)、(b) 恢复出的口令}
+下表按各原始文件的记录顺序排列。独立使用 Python 对全部 18 项重新计算 MD5，均与题目提供的原始摘要相符。
+\begin{center}\small\begin{tabular}{cccc|cccc}\toprule
+文件 & 行 & 盐值 & 口令 & 文件 & 行 & 盐值 & 口令\\\midrule
+1 & 1 & 0 & \texttt{Abc12} & 2 & 1 & 126 & \texttt{XyZ89}\\
+1 & 2 & 0 & \texttt{pwdss} & 2 & 2 & 255 & \texttt{13579}\\
+1 & 3 & 0 & \texttt{5285A} & 2 & 3 & 134 & \texttt{X5285}\\
+1 & 4 & 0 & \texttt{MyD0g} & 2 & 4 & 87 & \texttt{w00fY}\\
+1 & 5 & 0 & \texttt{CityU} & 2 & 5 & 180 & \texttt{myPwD}\\
+1 & 6 & 0 & \texttt{X2025} & 2 & 6 & 30 & \texttt{A2025}\\\midrule
+3 & 1 & 101 & \texttt{PWoRds} & 3 & 4 & 10 & \texttt{mYfIsH}\\
+3 & 2 & 56 & \texttt{Abc123} & 3 & 5 & 180 & \texttt{SEEDCS}\\
+3 & 3 & 236 & \texttt{CS5285} & 3 & 6 & 99 & \texttt{SemA25}\\\bottomrule
+\end{tabular}\end{center}
+
+\subsection*{(c) 文件 2 相对文件 1 的理论成本与实测}
+令 $N=62^5=916{,}132{,}832$。文件 1 的六个摘要共享一个盐，每个候选只需一次 MD5，再与六个目标比较。文件 2 有六个不同盐；若所有目标始终保留且遍历相同候选，每个候选需要六次 MD5，所以完整遍历的哈希工作量约为文件 1 的 6 倍。8 位盐有 256 种可能，但盐值已经公开，攻击者无需为这六条记录尝试全部 256 种，因此本题不能直接给出 256 倍。
+\begin{center}\small\begin{tabular}{lrrr}\toprule
+ & 文件 1 & 文件 2 & 文件 3\\\midrule
+口令长度 & 5 & 5 & 6\\
+不同盐值数 & 1 & 6 & 6\\
+候选口令空间 & $62^5$ & $62^5$ & $62^6$\\
+墙钟耗时（秒） & 1.938065 & 1.081434 & 25.822864\\
+最终进度（hashcat） & 95.80\% & 58.54\% & 89.19\%\\
+恢复数量 & 6/6 & 6/6 & 6/6\\\bottomrule
+\end{tabular}\end{center}
+计时由外部单调时钟测量，包含进程启动、内核初始化、自检和调优，文件按 1、2、3 的顺序执行。实际比值为
+\[T_2/T_1=0.558.\]
+因此，这次端到端耗时\textbf{没有支持“文件 2 慢约 6 倍”的简单预测}。三个文件的口令位置不同，找到全部目标时停止的位置也不同；hashcat 还会移除已经恢复的盐，且单盐和多盐的 GPU 并行、调优以及冷/热内核缓存行为不同。百分比和工作计数也不能直接当作实际执行的独立 MD5 次数。上述 6 倍是固定候选、固定活动盐集合下的工作量推导，不是本次短运行的精确时间模型。
+
+\subsection*{(d) 六字符口令多花的时间}
+字符集不变时，增加一个字符使完整候选空间扩大 62 倍：
+\[62^6=56{,}800{,}235{,}584,\qquad \frac{62^6}{62^5}=62.\]
+文件 2、3 都有六个不同盐，因而是更合适的实测对照。文件 3 用时 25.822864 秒，文件 2 用时 1.081434 秒；多用约 \textbf{24.741430 秒}，约为 \textbf{23.88 倍}。若与文件 1 比较，则约为 13.32 倍。实测不必等于 62 倍，因为盐移除、命中位置、初始化占比和 GPU 调优都影响总耗时；本实验没有把短运行的端到端时间误当作纯哈希速度。
+
+\clearpage
+\subsection*{实验截图与证据说明}
+以下为 macOS 对 TextEdit 日志窗口的真实截图。窗口展示实际 hashcat 输出的节选，保留命令、最终状态、恢复数量、进度及计时；仅整理换行并去除交互提示符。设备说明来自真实 \texttt{hashcat -I} 输出。它们是\textbf{运行日志展示截图}，并非终端实时界面截图。恢复口令、独立摘要验证结论及计时结果已列于本题正文。
+\begin{center}\includegraphics[width=\linewidth]{evidence/hashcat_file1.png}\\[0.4em]{\small 文件 1：全部六个口令恢复，墙钟耗时 1.938065 秒。}\end{center}
+\clearpage
+\begin{center}\includegraphics[width=\linewidth]{evidence/hashcat_file2.png}\\[0.4em]{\small 文件 2：全部六个口令恢复，墙钟耗时 1.081434 秒。}\end{center}
+\clearpage
+\begin{center}\includegraphics[width=\linewidth]{evidence/hashcat_file3.png}\\[0.4em]{\small 文件 3：全部六个口令恢复，墙钟耗时 25.822864 秒。}\end{center}
+
+\Needspace{8\baselineskip}
+\section*{第 7 题：PGP 邮件（15 分）}
+\subsection*{(a) 个人密钥对}
+已创建课程专用 PGP 身份 \texttt{Chen Baizheng (CS5285 PS2)}。
+邮箱为 \nolinkurl{brenchchen.77@gmail.com}。主密钥为 RSA-3072（签名/认证），另有 RSA-3072 加密子密钥，创建于 2026 年 11 月 7 日，有效期一年。主密钥指纹为：
+\begin{Code}
+D23F 35DC 5F43 B5CF 3013 5D30 8D14 743B 5DAE C04B
+\end{Code}
+个人公钥作为邮件附件提供。私钥和口令保存在本机受限目录，未包含在答案或邮件附件中。
+
+\subsection*{(b) 导入课程公钥}
+已从题目提供的公钥文件导入课程公钥，其身份为 \texttt{tsgexercise@gmail.com}，主密钥 RSA-2048，指纹为：
+\begin{Code}
+BA96 EA4D 6A98 834F 2F39 0407 537A F708 04CC 7A2A
+\end{Code}
+其加密子密钥 ID 为 \texttt{D976ABFD68D65913}。课程公钥来自题目提供的材料；没有将网络上的同名密钥替换进来。
+
+\subsection*{(c) 使用 GnuPG 与 Gmail 网页版发送}
+\textbf{已于 2026 年 11 月 7 日通过 Gmail 网页版发送加密签名邮件。}发件邮箱为 \nolinkurl{brenchchen.77@gmail.com}，收件人为 \nolinkurl{tsgexercise@gmail.com}，主题为：
+\begin{Code}
+CS5285 PS2 EncryptedMail 72510800
+\end{Code}
+
+\textbf{发送方式变更的原因。}最初尝试使用 Thunderbird，但在本机网络代理环境下，Gmail SMTP 连接未能正常建立。经 SOCKS5 代理连接 \texttt{smtp.gmail.com:465} 时，代理接受了连接请求，但随后 TLS 握手在 ClientHello 后失败，出现 \texttt{SSL\_ERROR\_SYSCALL}；587 端口的测试也未获得可用的 SMTP 会话。因此改用 GnuPG（GPG）完成密码操作，再由 Gmail 网页版通过 HTTPS 提交邮件，避免依赖本机到 Gmail SMTP 465/587 的连接。题目建议使用 Thunderbird，并未限定必须使用该客户端。
+
+\textbf{实际采用的流程。}正文包含姓名、学号和邮箱。使用个人 RSA 签名密钥和 SHA-256 对正文签名，再使用课程公钥加密；同时加入个人加密子密钥作为接收方，以便自行解密已发送副本。GnuPG 的 \texttt{--sign --encrypt} 组合生成 ASCII armor 格式的 inline OpenPGP 消息。
+在 Gmail 写信窗口启用纯文本模式，将包含 \texttt{BEGIN PGP MESSAGE} 和 \texttt{END PGP MESSAGE} 边界的完整密文粘贴为正文，并按提交流程另附个人公钥。签名位于加密消息内部，保护原始正文；另附的公开密钥不属于该正文签名覆盖的范围。
+
+\textbf{验证与提交记录。}本地解密逐字节还原了原始正文，GnuPG 返回 \texttt{GOODSIG}、对应个人主密钥指纹的 \texttt{VALIDSIG} 和 \texttt{DECRYPTION\_OKAY}，并确认加密接收方包含课程子密钥 \texttt{D976ABFD68D65913}。邮件已按上述收件地址和主题发送。上述本地检查验证了正文完整性、签名身份及加密接收方；尚无助教接收、解密或验签的回执。
+
+\end{document}

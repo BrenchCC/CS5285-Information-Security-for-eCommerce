@@ -1,0 +1,53 @@
+hashcat (v8.0.0) starting in backend information mode
+
+Bridge units are selected by the hash mode, so none are listed here.
+Add -m <hash mode> to list the units that mode would use.
+
+Metal Info:
+===========
+
+Metal.Runtime.Version.: 370.64.2
+
+Backend Device ID #01 (Alias: #02)
+  Type...........: GPU
+  Vendor.ID......: 2
+  Vendor.........: Apple
+  Name...........: Apple M3 Pro
+  Processor(s)...: 18
+  Preferred.Thrd.: 32
+  Clock..........: N/A
+  Memory.Total...: 28753 MB (limited to 10782 MB allocatable in one block)
+  Memory.Free....: 12271 MB
+  Memory.Unified.: 1
+  Local.Memory...: 32 KB
+  Cache.Size.....: 0 MB
+  Metal.Version..: 4
+  Phys.Location..: built-in
+  Registry.ID....: 1099
+  Max.TX.Rate....: N/A
+  GPU.Properties.: headless 0, low-power 0, removable 0
+
+OpenCL Info:
+============
+
+OpenCL Platform ID #1
+  Vendor..: Apple
+  Name....: Apple
+  Version.: OpenCL 1.2 (Nov  8 2025 19:10:43)
+
+  Backend Device ID #02 (Alias: #01)
+    Type...........: GPU
+    Vendor.ID......: 2
+    Vendor.........: Apple
+    Name...........: Apple M3 Pro
+    Version........: OpenCL 1.2 
+    Processor(s)...: 18
+    Preferred.Thrd.: 32
+    Clock..........: 1000
+    Memory.Total...: 28753 MB (limited to 2695 MB allocatable in one block)
+    Memory.Free....: 12271 MB
+    Memory.Unified.: 1
+    Local.Memory...: 32 KB
+    OpenCL.Version.: OpenCL C 1.2 
+    Driver.Version.: 1.2 1.0
+

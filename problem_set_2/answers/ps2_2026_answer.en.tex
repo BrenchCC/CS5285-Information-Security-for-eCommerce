@@ -1,0 +1,273 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,array,booktabs,tabularx,enumitem,fancyhdr,fontspec,needspace,xcolor,graphicx,fvextra}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setmonofont{lmmono10-regular.otf}[BoldFont=lmmonolt10-bold.otf]
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.55em}
+\setlist[enumerate]{leftmargin=2.2em,itemsep=0.35em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.15}
+\pagestyle{fancy}\fancyhf{}\lhead{CS5285 --- Problem Set 2}\rhead{72510800}\cfoot{\thepage}\setlength{\headheight}{14pt}
+\DefineVerbatimEnvironment{Code}{Verbatim}{fontsize=\small,breaklines=true,breakanywhere=true}
+\newcommand{\Extract}{\mathrm{HKDF\!\!\!-\!Extract}}
+\newcommand{\Expand}{\mathrm{HKDF\!\!\!-\!Expand\!\!\!-\!Label}}
+\newcommand{\DS}{\mathrm{DeriveSecret}}
+\newcommand{\Enc}[2]{\{#1\}_{#2}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}\centering\vspace*{0.18\textheight}
+{\Large CS5285\par}\vspace{0.8em}{\huge\bfseries Information Security for eCommerce\par}\vspace{1.4em}
+{\LARGE Problem Set 2 --- Answers\par}\vfill
+\begin{tabular}{rl}Name: & Chen Baizheng\\Student ID: & 72510800\\Semester: & Autumn 2026\\Due: & 29 November 2026, 18:00\end{tabular}\vfill
+{\small Questions 1--6 contain the written answers. Question 7 records key preparation, cryptographic verification and completed email submission.\par}
+\end{titlepage}\hypersetup{pageanchor=true}\pagenumbering{arabic}
+
+\section*{1. Password File (8 marks)}
+\textbf{Methods (i) and (iv) benefit from the salt against a general precomputed dictionary attack. Methods (ii) and (iii) do not.}
+
+Assume that $H$ is a secure hash, the salt is public, long and random, and the XOR operands and AES keys have suitable encodings and lengths as intended by the question. The issue is whether a salt-independent password table can be reused across accounts. Salt does not prevent individual offline guesses against weak passwords.
+
+\subsection*{(i) $y=H(s;\mathrm{password})\oplus\mathrm{password}$}
+For a candidate password $w$, the attacker must test
+\[H(s;w)\oplus w\stackrel{?}{=}y.\]
+The hash input depends on both $s$ and $w$. A table of $H(w)$ is insufficient. Different salts require different computations, and a sufficiently long random salt makes precomputing tables for all possible salts infeasible. Thus, the salt provides the intended protection.
+
+\subsection*{(ii) $y=H(s)\oplus H(\mathrm{password})$}
+Because $s$ is public, the attacker removes its contribution:
+\[y\oplus H(s)=H(\mathrm{password}).\]
+The result can be looked up in a precomputed $H(w)$ dictionary. The same dictionary works for every account, so this construction does not provide the intended salt protection.
+
+\subsection*{(iii) $y=E_s(H(\mathrm{password}))$}
+The AES key is the public salt. The attacker decrypts:
+\[D_s(y)=H(\mathrm{password}).\]
+This again reduces the attack to an unsalted hash lookup. Encrypting the hash with a public key value does not prevent the attack.
+
+\subsection*{(iv) $y=\mathrm{MAC}_{\mathrm{password}}(s)$}
+The password determines the AES key used by CBC-MAC, and the salt is the input. For each guess $w$, the attacker must compute $\mathrm{MAC}_w(s)$ for the actual salt. Changing the salt changes the MAC, preventing direct reuse of a table computed for a fixed message. Precomputing AES key schedules may save a constant amount of work but does not remove the per-salt cryptographic computation. Thus, (iv) meets the requirement. This conclusion concerns precomputed dictionary attacks, rather than a general endorsement of CBC-MAC for arbitrary variable-length messages.
+
+\Needspace{8\baselineskip}
+\section*{2. TLS (10 marks)}
+\subsection*{(a) Number of TLS 1.3 cipher suites}
+\textbf{There are five in the base specification.} Checked on 7 November 2026, RFC 9846, Appendix B.4 defines the following five suites. RFC 9846 obsoletes RFC 8446, whose Appendix B.4 also lists these five.
+\begin{center}\small\begin{tabular}{ll}\toprule
+Cipher suite & Identifier\\\midrule
+\texttt{TLS\_AES\_128\_GCM\_SHA256} & \texttt{0x1301}\\
+\texttt{TLS\_AES\_256\_GCM\_SHA384} & \texttt{0x1302}\\
+\texttt{TLS\_CHACHA20\_POLY1305\_SHA256} & \texttt{0x1303}\\
+\texttt{TLS\_AES\_128\_CCM\_SHA256} & \texttt{0x1304}\\
+\texttt{TLS\_AES\_128\_CCM\_8\_SHA256} & \texttt{0x1305}\\\bottomrule
+\end{tabular}\end{center}
+This counts suites defined by the TLS 1.3 base specification. It excludes TLS 1.2 suites and does not claim to count every additional TLS 1.3 suite assigned through other RFCs.
+
+\subsection*{(b) \texttt{TLS\_AES\_128\_CCM\_SHA256}}
+\textbf{Record encryption.} AES uses a 128-bit key. CCM provides authenticated encryption with associated data: counter mode encrypts the plaintext, while CBC-MAC computes authentication information, which is then masked using counter-generated key stream. This suite has a 16-byte authentication tag; the separate suite containing \texttt{CCM\_8} has an 8-byte tag.
+
+TLS constructs $P$ from the application data, an inner content-type byte and optional zero padding. For record $i$ in one direction, let $k$ be that direction's traffic key, $IV$ its 12-byte static IV, and $i$ its 64-bit record sequence number:
+\[N_i=IV\oplus\mathrm{pad}_{96}(i),\qquad(C_i,T_i)=\mathrm{CCM.Encrypt}(k,N_i,P,A_i).\]
+$A_i$ is the five-byte outer TLSCiphertext header, including the outer type, legacy version and ciphertext length. The receiver reconstructs the nonce and releases plaintext only after authentication succeeds. Each direction has separate keys, IVs and sequence numbers. A nonce must never repeat under the same key. SHA-256 is used in key derivation and the handshake transcript hash; CCM authenticates the records.
+
+\textbf{Shared secret.} The suite name does not specify the key-exchange or certificate-signature algorithm. In an ordinary full handshake without a PSK, the endpoints separately negotiate ephemeral (EC)DHE to obtain $Z$ and authenticate the handshake through the certificate, CertificateVerify and Finished. For finite-field DH, $Z=(g^b)^a=(g^a)^b\bmod p$. TLS 1.3 also supports PSKs and resumption; the key-schedule inputs depend on the selected handshake mode.
+
+\textbf{Key derivation.} HKDF uses HMAC-SHA-256, whose output length is 32 bytes. Define
+\[\DS(S,L,M)=\Expand(S,L,\mathrm{SHA256}(M),32),\]
+where $M$ is the concatenation of the relevant handshake messages. Even when $M=\epsilon$, its empty-transcript hash is computed. Without a PSK, use a 32-byte zero value as the PSK. Here $0^{32}$ denotes 32 zero bytes. The relevant stages are
+\begin{align*}
+E&=\Extract(0^{32},\mathrm{PSK}),\\
+H_s&=\Extract(\DS(E,\texttt{derived},\epsilon),Z),\\
+M_s&=\Extract(\DS(H_s,\texttt{derived},\epsilon),0^{32}),\\
+T_c&=\DS(M_s,\texttt{c ap traffic},M_{\mathrm{SF}}),\\
+T_s&=\DS(M_s,\texttt{s ap traffic},M_{\mathrm{SF}}).
+\end{align*}
+$M_{\mathrm{SF}}$ covers ClientHello through the server Finished. Handshake traffic secrets are also derived from $H_s$ using \texttt{c hs traffic} and \texttt{s hs traffic}, with the transcript through ServerHello. For each $T\in\{T_c,T_s\}$,
+\[k=\Expand(T,\texttt{key},\epsilon,16),\qquad IV=\Expand(T,\texttt{iv},\epsilon,12).\]
+$\Expand$ uses the TLS 1.3 label encoding, including the \texttt{tls13 } prefix. This produces independent client and server AES keys. KeyUpdate derives new traffic secrets later. Application keys are not obtained by simply truncating the DH secret.
+
+\Needspace{8\baselineskip}
+\section*{3. Digital Certificates (8 marks)}
+\subsection*{(a) Issuer and validity of the Gmail certificate}
+At 08:05 UTC on 7 November 2026 (16:05 China Standard Time), a TLS connection was made to \texttt{mail.google.com:443} with SNI, certificate-chain verification and hostname verification enabled. HTTP CONNECT provided network transport; TLS verification remained enabled. The observed leaf certificate was:
+\begin{center}\small\begin{tabularx}{\linewidth}{lX}\toprule
+Field & Observed value\\\midrule
+Subject & \texttt{CN=mail.google.com}\\
+Issuer & \texttt{CN=WE2, O=Google Trust Services, C=US}\\
+Not Before & 2026-10-07 19:09:54 UTC\\
+Not After & 2026-12-30 19:09:53 UTC\\
+Validity period & 83 days 23:59:59, approximately 84 days\\
+DNS SANs & \texttt{mail.google.com}, \texttt{inbox.google.com}\\\bottomrule
+\end{tabularx}\end{center}
+The immediate issuer is the Google Trust Services intermediate CA \texttt{WE2}. Certificates can rotate over time or vary between service nodes. These values describe the certificate actually obtained at the stated time. Its original DER, SHA-256 fingerprint and query record are included in the evidence directory.
+
+\subsection*{(b) Approximate number of browser certificates}
+The installed browser is Google Chrome \texttt{157.0.8103.38}. The locally downloaded PKI Metadata component \texttt{1820} contains \texttt{crs.pb}, root-store version 43. Parsing it with Chromium's public RootStore protobuf schema, and checking each DER object as an X.509 certificate, gives \textbf{99 TLS trust anchors, or approximately 100 certificates}.
+
+This is the number of public TLS root certificates in that local component snapshot. It does not count every website certificate Chrome has encountered, or user-added and enterprise roots. Chrome can also use local trust configuration. A component file is not proof of the exact set loaded by a running process, so this is an estimate of the local public trust store rather than a count of every certificate.
+
+\subsection*{(c) Meaning of a CA certificate in the browser}
+A CA configured as a trusted root is a trust anchor for certificate-path validation. Chrome can accept certificates issued directly or indirectly under it, subject to signature-chain, hostname, validity, usage and constraint checks, together with applicable revocation checks and browser policy. Trust comes from browser or administrator configuration, not from the root's self-signature alone. Trusting the CA does not establish that a website's content is safe.
+
+\subsection*{(d) Identity in an email certificate}
+The identifier is normally an \textbf{email address}, such as \texttt{alice@example.com}. In an X.509 email certificate this is normally an \texttt{rfc822Name} in Subject Alternative Name. Older certificates may place an \texttt{emailAddress} attribute in the Subject. It identifies a mailbox rather than the DNS hostname of the mail server.
+
+\Needspace{8\baselineskip}
+\section*{4. Key Agreement / IKE (25 marks)}
+\subsection*{(a)(i) Authentication and security of the original protocol}
+Write $X=g^a\bmod p$ and $Y=g^b\bmod p$. With honest endpoints and unmodified messages, both obtain $Z=g^{ab}\bmod p$ and $K=h(Z)$. Under suitable group parameters and the DH hardness assumption, a passive eavesdropper cannot obtain $Z$ from $X,Y$. This does not establish security against active attacks.
+
+\textbf{Identity authentication fails.} Anyone can encrypt the string ``Alice'' and an arbitrary $R_A$ using Bob's public key. Similarly, anyone can produce the ciphertext containing ``Bob'' for Alice. These ciphertexts do not prove possession of the sender's private key. Neither $R_A$ nor $R_B$ appears in a proof or the session-key computation, and neither endpoint verifies that the other decrypted a nonce. The nonces therefore provide no challenge--response authentication.
+
+\textbf{Concrete man-in-the-middle attack.} M chooses $u,v$ and replaces the DH values separately in each direction. Define
+\[U=g^u,\quad V=g^v,\quad Z_A=X^v,\quad Z_B=Y^u\qquad(\text{all group operations modulo }p).\]
+M needs neither $a,b$ nor the plaintext of the identity ciphertexts:
+\begin{enumerate}
+\item M intercepts A's first message and sends B the tuple $U,\Enc{\text{Alice}}{B},\Enc{R_A}{B}$. The ciphertexts can be copied unchanged.
+\item B returns $Y,\Enc{\text{Bob}}{A},\Enc{R_B}{A},h(Z_B,Y,U,\text{Bob})$. Knowing $u$, M computes $Z_B=Y^u$.
+\item M instead sends A the tuple $V,\Enc{\text{Bob}}{A},\Enc{R_B}{A},h(Z_A,V,X,\text{Bob})$. A verifies the proof and incorrectly identifies its peer as B.
+\item A returns $h(Z_A,X,V,\text{Alice})$. M replaces this with $h(Z_B,U,Y,\text{Alice})$ for B, which also accepts.
+\end{enumerate}
+A holds $h(Z_A)$, B holds $h(Z_B)$, and M knows both keys. Mutual authentication and key authentication therefore fail: neither endpoint can ensure that only its intended peer shares the key. The proofs confirm a DH secret for the supplied values, without binding it to identity private keys.
+
+\textbf{Key control.} In an honest execution, both $a$ and $b$ influence the key, and neither endpoint can ordinarily prescribe an arbitrary target key alone. Under active attack, those contributions are unauthenticated. If group elements are not validated, an attacker can even send $1$ to force the corresponding secret to $1$ and the key to $h(1)$. Validation excludes such degenerate values but does not prevent the attack using valid $U,V$. Thus, the original protocol does not provide secure authenticated key agreement.
+
+\subsection*{(a)(ii) Modification without $R_A,R_B$}
+Move the DH values inside the public-key ciphertexts addressed to their intended receivers, and \textbf{do not also send them in the clear}. Use secure public-key encryption for $\Enc{m}{A},\Enc{m}{B}$, with freshly generated high-entropy ephemeral group elements $X,Y$:
+\begin{align*}
+1.\quad A\to B &: \Enc{\text{Alice},X}{B},\\
+2.\quad B\to A &: \Enc{\text{Bob},Y}{A},P_B,\\
+3.\quad A\to B &: P_A.
+\end{align*}
+Both endpoints compute $Z=Y^a=X^b$ and define
+\begin{align*}
+P_B&=h(\texttt{B-proof},Z,X,Y,\text{Alice},\text{Bob}),\\
+P_A&=h(\texttt{A-proof},Z,X,Y,\text{Alice},\text{Bob}),\\
+K&=h(\texttt{session-key},Z,X,Y,\text{Alice},\text{Bob}).
+\end{align*}
+Use unambiguous, length-delimited field encodings. Role labels separate the two proofs and the key; both identities are bound to the same transcript.
+
+To provide a correct $P_B$ to A, B must obtain the encrypted $X$. An attacker impersonating B may choose its own $v$, but without $X$ it cannot compute $X^v$. Conversely, an attacker impersonating A can choose $u$ and encrypt $g^u$, but B encrypts $Y$ only to A. Without $Y$, the attacker cannot compute $Y^u$ or provide $P_A$. Simply relaying the entire exchange only establishes a key between the real A and B that the relay does not know.
+
+This argument assumes authentic public keys, public-key encryption secure against active attacks, a hash used as a secure KDF/authentication digest, validated DH parameters and group elements, and fresh ephemeral exponents. Hiding $X,Y$ is essential; retaining cleartext copies invalidates the argument. The modification uses the existing public/private key pairs, three messages and hashing. It adds no secret key, signature or round trip. The ephemeral DH contributions also replace the previously unused random challenges.
+
+\subsection*{(b) Attack using another user's session to obtain a signature}
+Let C be a legitimate malicious user in the system, while A intends to communicate with B. B signs only A's DH value $X$ in its second message. It signs neither its own DH value nor the identities. C can obtain B's signature on $X$ and then substitute another DH value. All group operations below are modulo $p$:
+\begin{enumerate}
+\item $A\to C(B): (\text{Alice},\text{Bob},X)$, where $X=g^a$. C intercepts this message.
+\item $C\to B: (\text{Carol},\text{Bob},X)$. C submits A's $X$ in another session without knowing $a$.
+\item B chooses $b$ and returns $(\text{Bob},\text{Carol},Y,[X]_B)$, where $Y=g^b$. C obtains a genuine B signature $[X]_B$.
+\item C chooses $c$, sets $W=g^c$, and sends A the forged response $(\text{Bob},\text{Alice},W,[X]_B)$.
+\item A successfully verifies $[X]_B$, returns $(\text{Alice},\text{Bob},[W,X]_A)$, and accepts $K_A=W^a$ as a key shared with B.
+\end{enumerate}
+However, C knows
+\[K_A=W^a=g^{ac}=X^c\bmod p.\]
+Thus, C actually knows the key accepted by A; this is more than an identity-label change. C need not complete the auxiliary session with B and never forges B's signature. A's final signature authenticates A but cannot retroactively authenticate $W$, which B never signed. A repair must bind both identities, both DH values, roles and session context in the signatures, with appropriate confirmation before key acceptance.
+
+\Needspace{8\baselineskip}
+\section*{5. IPsec (10 marks)}
+\begin{center}\includegraphics[width=\linewidth]{../docs/ps2_2026_network.jpg}\end{center}
+\textbf{Routing assumption.} Both branches are labelled \texttt{/8} in the original figure. Taken literally, both are in \texttt{10.0.0.0/8}, so hosts may treat the remote destination as on-link and ARP for it. The question assumes transparent communication, so assume more-specific routes through the gateways, or distinct actual subnets such as \texttt{/24} at each branch. The supplied host and interface addresses are retained. Also assume established ESP SAs, normally negotiated using IKE, with confidentiality, integrity and anti-replay enabled, and no NAT-T.
+\begin{enumerate}
+\item \textbf{Inside Branch 1.} Host \texttt{10.1.1.5} creates an IP packet with source \texttt{10.1.1.5} and destination \texttt{10.2.1.6}. Routing selects gateway \texttt{10.1.1.1}. ARP resolves the gateway's local MAC address, and the host sends an Ethernet frame carrying the original IP packet. Its link-layer destination is the gateway; its IP destination remains the remote host.
+\item \textbf{Encapsulation at the ingress gateway.} The router removes the incoming frame and matches outbound security-policy selectors, such as inner addresses and protocol, to the tunnel SA towards \texttt{8.7.6.5}. IKE establishes an SA first if needed. The gateway assigns an SA sequence number and the required IV/nonce. ESP tunnel mode takes the \emph{entire original IP packet} as payload, adds padding, Pad Length and Next Header, encrypts the protected portion and generates an authentication tag. The ESP header contains SPI and sequence number.
+\item \textbf{Internet forwarding.} A new outer IP header has source \texttt{4.3.2.1}, destination \texttt{8.7.6.5}, and protocol 50 (ESP). Internet routers forward using this outer header, replacing the link-layer frame at each hop. They cannot read the encrypted inner addresses or application data.
+\item \textbf{Decapsulation at the egress gateway.} The receiving router looks up the inbound SA using destination address, ESP protocol and SPI. It checks sequence/replay and integrity information, decrypts, and validates format and inbound policy, discarding invalid packets. Only authenticated packets may be accepted into the replay window and delivered. It removes the outer IP header, ESP header/trailer and tag, recovering the inner \texttt{10.1.1.5}$\to$\texttt{10.2.1.6} packet.
+\item \textbf{Inside Branch 2.} The router sends the inner packet through its \texttt{10.2.1.1}-side interface, resolving \texttt{10.2.1.6}'s MAC address by ARP if necessary. The destination receives an ordinary IP packet, so its application need not know about the tunnel. Return traffic uses a separate SA in the opposite direction.
+\end{enumerate}
+\textbf{Packet on the Internet and protection boundaries:}
+\begin{center}\small\begin{tabularx}{\linewidth}{|X|}\hline
+Outer IP: \texttt{4.3.2.1} $\to$ \texttt{8.7.6.5}; protocol 50\\\hline
+ESP header: SPI, sequence number; algorithm-specific explicit IV, if any\\\hline
+\textbf{Encrypted:} inner IP (\texttt{10.1.1.5} $\to$ \texttt{10.2.1.6}), transport header, application data, Padding, Pad Length, Next Header\\\hline
+ICV / AEAD tag\\\hline
+\end{tabularx}\end{center}
+Integrity covers the ESP header and protected payload/trailer as specified by the algorithm. AEAD authenticates the corresponding ESP header fields as associated data. The outer IP header is neither encrypted nor integrity-protected by ESP. IV and explicit/extended sequence-number encoding depend on the selected ESP algorithm.
+
+\Needspace{8\baselineskip}
+\section*{6. Password Recovery Experiment (16 marks)}
+\subsection*{Method and reproducible records}
+On 7 November 2026, hashcat \texttt{v8.0.0} ran on an Apple M3 Pro with an 18-core GPU, using Metal device 1. \texttt{hashcat -I} reported Metal/OpenCL interfaces for this GPU and no available CPU device. The experiment therefore used \texttt{-d 1}; it did not use a CPU. The assignment suggests changing or omitting \texttt{-D} when needed; the actual available configuration is recorded here.
+
+The three assignment files each contain six entries, and their original contents were preserved. Only line endings in working copies were normalized. Attack mode \texttt{-a 3} used \texttt{-1 '?l?u?d'}, containing all 62 lowercase letters, uppercase letters and digits. The masks were \texttt{?1?1?1?1?1} for Files 1--2 and \texttt{?1?1?1?1?1?1} for File 3. Hash mode \texttt{-m 20} computes $\mathrm{MD5}(\mathrm{salt}\Vert\mathrm{password})$. Independent verification confirms that the salt is the \textbf{ASCII decimal text} in the file: salt 126 is the three characters \texttt{126}, not one byte of value 126. File 1 uses the character \texttt{0}.
+
+Each run used a separate session and a potfile that did not exist at startup. Markov ordering was disabled and optimized kernels were enabled. The experimental command is shown below, using simplified input and potfile names:
+\begin{Code}
+hashcat -m 20 -a 3 -O -w 3 -d 1 --markov-disable \
+  --status --status-timer 10 --restore-disable \
+  --session cs5285_ps2_file1 --potfile-path file1.potfile \
+  -1 '?l?u?d' file1.hashes '?1?1?1?1?1'
+\end{Code}
+For Files 2--3, substitute the file and session names; File 3 adds one \texttt{?1}. This is a brute-force mask search over the full allowed character set, stopping once all targets are found rather than requiring exhaustive traversal after success.
+
+\subsection*{(a), (b) Recovered passwords}
+Rows follow the original entry order in each file. The independent verification program recomputed MD5 for all 18 entries and matched every original digest.
+\begin{center}\small\begin{tabular}{cccc|cccc}\toprule
+File & Row & Salt & Password & File & Row & Salt & Password\\\midrule
+1 & 1 & 0 & \texttt{Abc12} & 2 & 1 & 126 & \texttt{XyZ89}\\
+1 & 2 & 0 & \texttt{pwdss} & 2 & 2 & 255 & \texttt{13579}\\
+1 & 3 & 0 & \texttt{5285A} & 2 & 3 & 134 & \texttt{X5285}\\
+1 & 4 & 0 & \texttt{MyD0g} & 2 & 4 & 87 & \texttt{w00fY}\\
+1 & 5 & 0 & \texttt{CityU} & 2 & 5 & 180 & \texttt{myPwD}\\
+1 & 6 & 0 & \texttt{X2025} & 2 & 6 & 30 & \texttt{A2025}\\\midrule
+3 & 1 & 101 & \texttt{PWoRds} & 3 & 4 & 10 & \texttt{mYfIsH}\\
+3 & 2 & 56 & \texttt{Abc123} & 3 & 5 & 180 & \texttt{SEEDCS}\\
+3 & 3 & 236 & \texttt{CS5285} & 3 & 6 & 99 & \texttt{SemA25}\\\bottomrule
+\end{tabular}\end{center}
+
+\subsection*{(c) Expected cost of File 2 versus File 1}
+Let $N=62^5=916{,}132{,}832$. File 1 has one shared salt, so each candidate needs one MD5 evaluation followed by comparison with six targets. File 2 has six distinct salts. If all targets remain active and the same candidate set is traversed, each candidate needs six MD5 evaluations. The exhaustive hash workload is therefore about six times that of File 1. Although an 8-bit salt permits 256 values, the salts are known. The attacker does not need to try all 256 values for these six records, so a 256-fold factor is not justified.
+\begin{center}\small\begin{tabular}{lrrr}\toprule
+ & File 1 & File 2 & File 3\\\midrule
+Password length & 5 & 5 & 6\\
+Distinct salts & 1 & 6 & 6\\
+Password space & $62^5$ & $62^5$ & $62^6$\\
+Wall-clock seconds & 1.938065 & 1.081434 & 25.822864\\
+Final hashcat progress & 95.80\% & 58.54\% & 89.19\%\\
+Recovered & 6/6 & 6/6 & 6/6\\\bottomrule
+\end{tabular}\end{center}
+An external monotonic clock measured elapsed time, including process startup, kernel initialization, self-test and autotuning. The files ran in order 1, 2, 3. The observed ratio was
+\[T_2/T_1=0.558.\]
+Thus, the measured end-to-end time \textbf{did not support a simple prediction that File 2 would take six times longer}. The files have different password positions and different stopping points. Hashcat removes recovered salts, and single-salt versus multi-salt GPU parallelism, autotuning and cold/warm kernel-cache behavior also differ. Progress percentages and work counters should not be equated directly with actual independent MD5 evaluations. The sixfold factor models fixed candidates with a fixed active salt set, rather than the exact elapsed time of these short runs.
+
+\subsection*{(d) Additional time for six-character passwords}
+With the same character set, one additional character multiplies the full candidate space by 62:
+\[62^6=56{,}800{,}235{,}584,\qquad\frac{62^6}{62^5}=62.\]
+Files 2 and 3 both have six distinct salts and provide the more appropriate comparison. File 3 took 25.822864 seconds versus 1.081434 seconds for File 2: approximately \textbf{24.741430 additional seconds}, or \textbf{23.88 times as long}. Relative to File 1, it took about 13.32 times as long. The measured ratio need not equal 62 because salt removal, hit positions, initialization overhead and GPU tuning affect elapsed time. These short end-to-end timings are not treated as pure hashing speed.
+
+\clearpage
+\subsection*{Screenshots and evidence}
+The following are genuine macOS screenshots of TextEdit windows displaying excerpts of the actual hashcat logs. They retain the command, final status, recovered count, progress and timing. Only line endings and interactive prompts were cleaned up. The device annotation comes from the actual \texttt{hashcat -I} output. These are \textbf{screenshots of recorded logs}, not live terminal screenshots. The recovered passwords, independent digest-verification conclusions and timing results are reported in this answer.
+\begin{center}\includegraphics[width=\linewidth]{evidence/hashcat_file1.png}\\[0.4em]{\small File 1: all six passwords recovered; wall-clock time 1.938065 seconds.}\end{center}
+\clearpage
+\begin{center}\includegraphics[width=\linewidth]{evidence/hashcat_file2.png}\\[0.4em]{\small File 2: all six passwords recovered; wall-clock time 1.081434 seconds.}\end{center}
+\clearpage
+\begin{center}\includegraphics[width=\linewidth]{evidence/hashcat_file3.png}\\[0.4em]{\small File 3: all six passwords recovered; wall-clock time 25.822864 seconds.}\end{center}
+
+\Needspace{8\baselineskip}
+\section*{7. PGP Email (15 marks)}
+\subsection*{(a) Personal key pair}
+A course-specific identity, \texttt{Chen Baizheng (CS5285 PS2)}, was created for \nolinkurl{brenchchen.77@gmail.com}. It has an RSA-3072 signing/certification primary key and an RSA-3072 encryption subkey, created on 7 November 2026 with a one-year validity period. The primary-key fingerprint is:
+\begin{Code}
+D23F 35DC 5F43 B5CF 3013 5D30 8D14 743B 5DAE C04B
+\end{Code}
+My public key is provided as an email attachment. The private key and its passphrase are stored in a restricted local directory and are absent from the answers and email attachments.
+
+\subsection*{(b) Course public key}
+The course key was imported from the public-key file supplied with the assignment. Its identity is \nolinkurl{tsgexercise@gmail.com}; the primary key is RSA-2048, with fingerprint:
+\begin{Code}
+BA96 EA4D 6A98 834F 2F39 0407 537A F708 04CC 7A2A
+\end{Code}
+The encryption subkey ID is \texttt{D976ABFD68D65913}. This is the key supplied with the assignment, rather than a same-named key obtained from the Internet.
+
+\subsection*{(c) Sending with GnuPG and Gmail webmail}
+\textbf{The encrypted and signed email was sent through Gmail webmail on 7 November 2026.} The sender was \nolinkurl{brenchchen.77@gmail.com}, the recipient was \nolinkurl{tsgexercise@gmail.com}, and the subject was:
+\begin{Code}
+CS5285 PS2 EncryptedMail 72510800
+\end{Code}
+
+\textbf{Reason for changing the sending method.} Thunderbird was tried first, but Gmail SMTP connections failed in the local network-proxy environment. For \texttt{smtp.gmail.com:465}, the SOCKS5 proxy accepted the connection request, but the subsequent TLS handshake failed after ClientHello with \texttt{SSL\_ERROR\_SYSCALL}. Testing port 587 also failed to establish a usable SMTP session. I therefore used GnuPG (GPG) for the cryptographic operations and submitted the message through Gmail webmail over HTTPS, avoiding dependence on a local connection to Gmail SMTP ports 465/587. The assignment suggests Thunderbird but does not require that particular client.
+
+\textbf{Method used.} The plaintext contains my name, student ID and email address. It was signed using my RSA signing key with SHA-256 and then encrypted using the course public key. My own encryption subkey was included as an additional recipient so that I could decrypt the sent copy. GnuPG's combined \texttt{--sign --encrypt} operation produced an ASCII-armored inline OpenPGP message.
+In the Gmail compose window, plain text mode was enabled; the complete ciphertext, including the \texttt{BEGIN PGP MESSAGE} and \texttt{END PGP MESSAGE} boundaries, was pasted into the body. The submission procedure included attaching my public key separately. The signature is inside the encrypted message and covers the original plaintext; the separately attached public key is outside that body signature's coverage.
+
+\textbf{Verification and submission record.} Local decryption recovered the original plaintext byte for byte. GnuPG returned \texttt{GOODSIG}, \texttt{VALIDSIG} for the personal primary-key fingerprint above, and \texttt{DECRYPTION\_OKAY}. The encryption recipients included the course subkey \texttt{D976ABFD68D65913}. The email has been sent to the address and with the subject specified above. These local checks verified plaintext integrity, signing identity and encryption recipients. No acknowledgment of receipt, decryption or signature verification by the tutor is available yet.
+
+\end{document}

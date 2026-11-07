@@ -1,0 +1,19 @@
+{
+  "email_sent": true,
+  "status_source": "User confirmation and user-supplied Gmail screenshot on 2026-11-07",
+  "method": "GnuPG signed and encrypted inline OpenPGP body sent through Gmail webmail",
+  "reason": "SMTP TLS/session establishment failed through the tested network proxy",
+  "sender": "brenchchen.77@gmail.com",
+  "recipient": "tsgexercise@gmail.com",
+  "subject": "CS5285 PS2 EncryptedMail 72510800",
+  "ciphertext_file": "pgp/gmail_signed_encrypted.asc",
+  "ciphertext_sha256": "1009abd7d454f6658f0da17c423dbb4979445c998f984d96ab3669b272060f9f",
+  "screenshot_shows": [
+    "subject",
+    "sender",
+    "recipient display name",
+    "encrypted body"
+  ],
+  "attachment_list_visible_in_screenshot": false,
+  "tutor_receipt_or_decryption_confirmed": false
+}

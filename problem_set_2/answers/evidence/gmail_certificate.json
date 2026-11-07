@@ -1,0 +1,19 @@
+{
+  "queried_at_utc": "2026-11-07T08:05:11.463197+00:00",
+  "host": "mail.google.com",
+  "subject": "CN=mail.google.com",
+  "issuer": "CN=WE2,O=Google Trust Services,C=US",
+  "not_before_utc": "2026-10-07T19:09:54+00:00",
+  "not_after_utc": "2026-12-30T19:09:53+00:00",
+  "validity_days": 83.99998842592592,
+  "sha256_fingerprint": "54302fc1606007c34de493f9f74c7a9130d93aaa46050d0290d7d4229780e79f",
+  "subject_alt_names": [
+    "mail.google.com",
+    "inbox.google.com"
+  ],
+  "connection": {
+    "protocol": "TLSv1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384"
+  },
+  "transport": "HTTP CONNECT via 127.0.0.1:1088; TLS chain and hostname verified"
+}
